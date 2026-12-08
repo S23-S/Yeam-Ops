@@ -87,6 +87,14 @@ def cycle(db):
             asked += 1
     if asked:
         print(f"requested {asked} lookup(s); budget left today {budget_left(db)}", flush=True)
+    # Keep every client group on the FIM baseline (applies to new clients too; every 10 min)
+    try:
+        import insights
+        for g, res in insights.reconcile_fim(db):
+            print(f"fim baseline {g}: {res}", flush=True)
+    except Exception as e:
+        print("fim reconcile failed:", type(e).__name__, flush=True)
+
     # Detection rules -> automatic cases (includes the known-bad-IP rule)
     if AUTO_CASE:
         try:

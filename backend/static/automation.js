@@ -20,6 +20,10 @@
     rs_about: "Blocks use Wazuh active response (Linux firewall-drop, Windows netsh) on the attacked machine and expire on their own.",
     rs_private: "Allow automatic blocks of private / internal IPs", rs_allow: "Never block (IPs or networks, comma separated)",
     rs_allow_note: "Always protected as well: localhost, the Wazuh manager and every enrolled machine's own IP.",
+    fb_title: "File integrity baseline", fb_switch: "Watch critical files in real time on every machine",
+    fb_about: "One FIM policy for all clients, pushed to every Wazuh agent group. New clients get it automatically within 10 minutes.",
+    fb_applying: "Applying to every client group…", fb_groups: "Client groups",
+    fb_note: "✓ = applied · ↻ = older version, updating · grey = not applied. Agents restart once to load a change; that restart does not open a case.",
   });
   Object.assign(T.km, {
     t_auto: "ស្វ័យប្រវត្តិកម្ម", au_title: "ការរកឃើញ និងការឆ្លើយតបស្វ័យប្រវត្តិ",
@@ -40,6 +44,10 @@
     rs_about: "ការបិទប្រើ Wazuh active response លើម៉ាស៊ីនដែលរងការវាយប្រហារ ហើយផុតកំណត់ដោយខ្លួនឯង។",
     rs_private: "អនុញ្ញាតឱ្យបិទ IP ឯកជនដោយស្វ័យប្រវត្តិ", rs_allow: "កុំបិទ (IP ឬបណ្តាញ)",
     rs_allow_note: "ការពារជានិច្ច៖ localhost, Wazuh manager និង IP របស់ម៉ាស៊ីនដែលបានចុះឈ្មោះ។",
+    fb_title: "គោលការណ៍តាមដានឯកសារ", fb_switch: "តាមដានឯកសារសំខាន់ភ្លាមៗលើម៉ាស៊ីនទាំងអស់",
+    fb_about: "គោលការណ៍ FIM តែមួយសម្រាប់អតិថិជនទាំងអស់។ អតិថិជនថ្មីទទួលបានដោយស្វ័យប្រវត្តិក្នុង ១០ នាទី។",
+    fb_applying: "កំពុងអនុវត្ត…", fb_groups: "ក្រុមអតិថិជន",
+    fb_note: "✓ = បានអនុវត្ត · ↻ = កំពុងធ្វើបច្ចុប្បន្នភាព។",
   });
   const tx = (k) => T[lang][k] || T.en[k] || k;
   const SEV = ["low", "medium", "high", "critical"];
@@ -138,6 +146,7 @@
     sync();
 
     root.appendChild(responseCard(edit));
+    root.appendChild(fimCard(edit));
 
     // rules
     const head = el("div", "card-head au-rules-head");
@@ -177,6 +186,48 @@
       });
       const row = el("div", "ctl"); row.append(save, msg); card.appendChild(row);
     }
+    return card;
+  }
+
+  function fimCard(edit) {
+    const card = el("div", "card");
+    card.appendChild(el("div", "card-head")).appendChild(el("h3", "", tx("fb_title")));
+    card.appendChild(el("p", "muted small", tx("fb_about")));
+    const body = el("div", "stack");
+    card.appendChild(body);
+    const render = (d) => {
+      body.replaceChildren();
+      const row = el("div", "ctl");
+      const sw = el("label", "switch"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = d.enabled; cb.disabled = !edit;
+      sw.append(cb, el("span", "", tx("fb_switch")));
+      row.appendChild(sw);
+      const msg = el("span", "small");
+      if (edit) {
+        const save = el("button", "primary btn-sm", tx("au_save")); save.type = "button";
+        save.addEventListener("click", async () => {
+          save.disabled = true; msg.className = "muted small"; msg.textContent = tx("fb_applying");
+          const r = await call("PUT", "/automation/fim", { enabled: cb.checked });
+          save.disabled = false;
+          if (r && !r.error) render(r); else { msg.className = "small err"; msg.textContent = (r && r.error) || ""; }
+        });
+        row.append(save, msg);
+      }
+      body.appendChild(row);
+      const paths = el("div", "fb-paths");
+      [["Linux", d.paths.linux], ["Windows", d.paths.windows]].forEach(([os, list]) => {
+        const col = el("div"); col.appendChild(el("b", "small", os));
+        const ul = el("ul", "mini-list"); list.forEach((p) => ul.appendChild(el("li", "", p))); col.appendChild(ul);
+        paths.appendChild(col);
+      });
+      body.appendChild(paths);
+      const st = el("div", "tags");
+      d.groups.forEach((g) => st.appendChild(el("span", "chip " + (g.applied ? "resp-blocked" : g.outdated ? "resp-rec" : "rep-int"),
+        (g.applied ? "✓ " : g.outdated ? "↻ " : "") + g.group)));
+      body.appendChild(el("b", "small", tx("fb_groups")));
+      body.appendChild(st);
+      body.appendChild(el("p", "muted small", tx("fb_note")));
+    };
+    call("GET", "/automation/fim").then((d) => { if (d && !d.error) render(d); });
     return card;
   }
 

@@ -25,7 +25,11 @@
     fi_monitored: "Files monitored", fi_added: "Added", fi_modified: "Modified", fi_deleted: "Deleted",
     fi_policy_on: "Real-time monitoring of critical files is ON", fi_policy_off: "Real-time monitoring of critical files is OFF",
     fi_policy_desc: "Without it, files are only checked every 12 hours. Real-time covers /etc, SSH, sudoers, cron and root's SSH keys on Linux, and the hosts file and Startup folder on Windows. Agents restart once to load it.",
-    fi_enable: "Enable real-time", fi_disable: "Turn off", fi_diff: "Content change", fi_before: "Before", fi_after: "After",
+    fi_base_on: "Critical-file baseline is active on this client's machines",
+    fi_base_pending: "Baseline is ON and being applied to this client (within 10 minutes)",
+    fi_base_off: "Critical-file baseline is OFF for all clients",
+    fi_base_desc: "One policy for every machine: these locations are watched in real time, and a change to them opens a “Critical file changed” case.",
+    fi_manage: "Manage baseline", fi_enable: "Enable real-time", fi_disable: "Turn off", fi_diff: "Content change", fi_before: "Before", fi_after: "After",
     fi_size: "Size", fi_perm: "Permissions", fi_mtime: "Modified", ev_added: "Added", ev_modified: "Modified", ev_deleted: "Deleted",
   });
   Object.assign(T.km, {
@@ -52,7 +56,9 @@
     fi_monitored: "ឯកសារដែលតាមដាន", fi_added: "បានបន្ថែម", fi_modified: "បានកែប្រែ", fi_deleted: "បានលុប",
     fi_policy_on: "ការតាមដានភ្លាមៗ បើក", fi_policy_off: "ការតាមដានភ្លាមៗ បិទ",
     fi_policy_desc: "បើគ្មានវា ឯកសារត្រូវបានពិនិត្យរៀងរាល់ ១២ ម៉ោង។",
-    fi_enable: "បើកការតាមដានភ្លាមៗ", fi_disable: "បិទ", fi_diff: "ការផ្លាស់ប្តូរខ្លឹមសារ", fi_before: "មុន", fi_after: "ក្រោយ",
+    fi_base_on: "គោលការណ៍តាមដានឯកសារសំខាន់កំពុងដំណើរការ", fi_base_pending: "កំពុងអនុវត្តលើអតិថិជននេះ (ក្នុង ១០ នាទី)",
+    fi_base_off: "គោលការណ៍តាមដានឯកសារសំខាន់ បិទ", fi_base_desc: "គោលការណ៍តែមួយសម្រាប់ម៉ាស៊ីនទាំងអស់។",
+    fi_manage: "គ្រប់គ្រង", fi_enable: "បើកការតាមដានភ្លាមៗ", fi_disable: "បិទ", fi_diff: "ការផ្លាស់ប្តូរខ្លឹមសារ", fi_before: "មុន", fi_after: "ក្រោយ",
     fi_size: "ទំហំ", fi_perm: "សិទ្ធិ", fi_mtime: "កែប្រែ", ev_added: "បានបន្ថែម", ev_modified: "បានកែប្រែ", ev_deleted: "បានលុប",
   });
   const tx = (k) => T[lang][k] || T.en[k] || k;
@@ -425,31 +431,28 @@
       [tx("fi_monitored"), files, "k-acc", "i-file"], [tx("fi_added"), d.counts.added || 0, "k-ok", "i-plus"],
       [tx("fi_modified"), d.counts.modified || 0, "k-med", "i-layers"], [tx("fi_deleted"), d.counts.deleted || 0, "k-crit", "i-x"],
     ]);
-    // policy card (admins can change it)
+    // baseline status (managed globally in Admin > Automation)
     const pol = $("fi-policy");
     pol.replaceChildren();
-    if (d.realtime !== null) {
-      pol.classList.remove("hide");
-      pol.classList.toggle("on", !!d.realtime);
-      const txt = el("div");
-      txt.append(el("b", "", d.realtime ? "✓ " + tx("fi_policy_on") : tx("fi_policy_off")), el("p", "muted small", tx("fi_policy_desc")));
-      pol.appendChild(txt);
-      if (document.body.classList.contains("is-admin")) {
-        const b = el("button", d.realtime ? "btn-sec" : "primary", d.realtime ? tx("fi_disable") : tx("fi_enable"));
-        b.type = "button";
-        b.addEventListener("click", async () => {
-          b.disabled = true;
-          try {
-            const r = await api("/clients/" + encodeURIComponent(client()) + "/fim/policy",
-              { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ realtime: !d.realtime }) });
-            if (!r.ok) { const e = await r.json().catch(() => ({})); txt.appendChild(el("p", "err", e.detail || "Failed")); }
-          } catch (e) { /* expired */ }
-          b.disabled = false;
-          loadFim();
-        });
-        pol.appendChild(b);
-      }
-    } else pol.classList.add("hide");
+    pol.classList.remove("hide");
+    const on = d.baseline && d.realtime;
+    pol.classList.toggle("on", !!on);
+    const txt = el("div");
+    txt.appendChild(el("b", "", on ? "✓ " + tx("fi_base_on") : d.baseline ? tx("fi_base_pending") : tx("fi_base_off")));
+    txt.appendChild(el("p", "muted small", tx("fi_base_desc")));
+    const paths = el("div", "tags");
+    (d.paths ? d.paths.linux.concat(d.paths.windows) : []).forEach((p) => paths.appendChild(el("span", "tag", p)));
+    txt.appendChild(paths);
+    pol.appendChild(txt);
+    if (document.body.classList.contains("is-admin")) {
+      const b = el("button", on ? "btn-sec" : "primary", tx("fi_manage"));
+      b.type = "button";
+      b.addEventListener("click", () => {
+        location.hash = "#admin";
+        setTimeout(() => { const t = document.querySelector('.tabs2 [data-atab="automation"]'); if (t) t.click(); }, 300);
+      });
+      pol.appendChild(b);
+    }
 
     const ab = $("fi-agents");
     ab.replaceChildren();

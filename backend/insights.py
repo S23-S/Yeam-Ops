@@ -328,20 +328,27 @@ def case_from_ip(body: IpCase, name: str = Depends(auth.client_access), user: Us
 # =====================================================================
 FIM_START, FIM_END = "<!-- yeam-fim:start -->", "<!-- yeam-fim:end -->"
 FIM_BLOCK = FIM_START + """
+<!-- Managed by Yeam Ops (FIM baseline v2). Change it in Yeam: Admin > Automation. -->
 <agent_config os="Linux">
   <syscheck>
     <directories realtime="yes" check_all="yes">/etc</directories>
-    <directories realtime="yes" check_all="yes" report_changes="yes">/etc/ssh,/etc/sudoers.d,/etc/cron.d</directories>
-    <directories realtime="yes" check_all="yes">/root/.ssh</directories>
+    <directories realtime="yes" check_all="yes" report_changes="yes">/etc/ssh,/etc/sudoers.d,/etc/cron.d,/etc/systemd/system</directories>
+    <directories realtime="yes" check_all="yes">/root/.ssh,/var/spool/cron</directories>
   </syscheck>
 </agent_config>
 <agent_config os="Windows">
   <syscheck>
     <directories realtime="yes" check_all="yes" report_changes="yes">C:\\Windows\\System32\\drivers\\etc</directories>
-    <directories realtime="yes" check_all="yes">C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup</directories>
+    <directories realtime="yes" check_all="yes">C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup,C:\\Windows\\System32\\Tasks</directories>
   </syscheck>
 </agent_config>
 """ + FIM_END
+FIM_PATHS = {
+    "linux": ["/etc (all files)", "/etc/ssh, /etc/sudoers.d, /etc/cron.d, /etc/systemd/system (with content diffs)",
+              "/root/.ssh (SSH keys)", "/var/spool/cron (user crontabs)"],
+    "windows": ["C:\\Windows\\System32\\drivers\\etc (hosts file, with diffs)", "Startup folder (all users)",
+                "C:\\Windows\\System32\\Tasks (scheduled tasks)"],
+}
 FIM_FIELDS = ["timestamp", "agent.name", "agent.id", "rule.level", "rule.description", "syscheck.path", "syscheck.event",
               "syscheck.changed_attributes", "syscheck.uname_after", "syscheck.size_before", "syscheck.size_after",
               "syscheck.md5_before", "syscheck.md5_after", "syscheck.sha256_after", "syscheck.diff", "syscheck.mode",
@@ -401,10 +408,14 @@ def fim_overview(name: str = Depends(auth.client_access), days: int = Query(7, g
         except Exception:
             pass
     try:
-        realtime = FIM_START in _group_conf(name)
+        realtime = _has_baseline(_group_conf(name))
     except Exception:
         realtime = None
-    return {"agents": out, "changes": changes, "counts": counts, "realtime": realtime, "days": days}
+    from db import SessionLocal
+    with SessionLocal() as db:
+        baseline = _kv(db, "fim_baseline", "0") == "1"
+    return {"agents": out, "changes": changes, "counts": counts, "realtime": realtime, "baseline": baseline,
+            "paths": FIM_PATHS, "days": days}
 
 
 @router.get("/clients/{name}/fim/files")
@@ -424,30 +435,109 @@ def fim_files(name: str = Depends(auth.client_access), agent_id: str = Query(...
     return {"total": d["total_affected_items"], "items": [{k: x.get(k) for k in keep} for x in d["affected_items"]]}
 
 
-class FimPolicy(BaseModel):
-    realtime: bool
+def _kv(db, key, default=None):
+    row = db.get(KV, key)
+    return row.value if row else default
 
 
-@router.put("/clients/{name}/fim/policy")
-def fim_policy(body: FimPolicy, name: str = Depends(auth.client_access), user: User = Depends(auth.admin_only),
-               db: Session = Depends(get_db)):
-    conf = _group_conf(name)
-    conf = re.sub(re.escape(FIM_START) + r".*?" + re.escape(FIM_END) + r"\n?", "", conf, flags=re.S)
-    if body.realtime:
-        conf = conf.rstrip() + "\n\n" + FIM_BLOCK + "\n"
-    # Wazuh 4.x: PUT /groups/{id}/configuration (validates the XML before saving)
-    r = _wapi("PUT", f"/groups/{name}/configuration", data=conf.encode(),
+def _kv_set(db, key, value):
+    row = db.get(KV, key)
+    if row:
+        row.value = value
+    else:
+        db.add(KV(key=key, value=value))
+    db.commit()
+
+
+def _groups():
+    return [c["name"] for c in wazuh._raw_list_clients()]
+
+
+def _group_agent_ids(group):
+    r = _wapi("GET", f"/groups/{group}/agents", params={"select": "id", "limit": 500})
+    return [a["id"] for a in r.json()["data"]["affected_items"]] if r.ok else []
+
+
+def _norm(text):
+    """Wazuh re-indents agent.conf when it saves it, so compare content without whitespace."""
+    return "\n".join(line.strip() for line in (text or "").splitlines() if line.strip())
+
+
+def _has_baseline(conf):
+    return _norm(FIM_BLOCK) in _norm(conf)
+
+
+def apply_fim(db, group, enabled):
+    """Make one group's agent.conf match the baseline. Returns 'unchanged', 'applied' or an error string."""
+    conf = _group_conf(group)
+    want = re.sub(re.escape(FIM_START) + r".*?" + re.escape(FIM_END) + r"\n?", "", conf, flags=re.S).rstrip() + "\n"
+    if enabled:
+        want = want.rstrip() + "\n\n" + FIM_BLOCK + "\n"
+    if _norm(want) == _norm(conf) or (enabled and _has_baseline(conf)):
+        return "unchanged"
+    r = _wapi("PUT", f"/groups/{group}/configuration", data=want.encode(),
               headers={"Content-Type": "application/xml"})
     if not r.ok or r.json().get("error"):
-        raise HTTPException(status_code=502, detail="Wazuh rejected the configuration: " + r.text[:200])
-    # Agents restart to load shared config; don't treat that as tampering for 10 minutes.
+        return "error: " + r.text[:160]
+    # Agents restart to load shared config; detection must not treat that as tampering.
     until = str(time.time() + 600)
-    for aid in _ids(name):
-        row = db.get(KV, f"expected_restart:{aid}")
-        if row:
-            row.value = until
-        else:
-            db.add(KV(key=f"expected_restart:{aid}", value=until))
-    db.commit()
-    audit.record(db, user.username, "fim.policy", name, "real-time critical files " + ("ON" if body.realtime else "OFF"))
-    return {"realtime": body.realtime}
+    for aid in _group_agent_ids(group):
+        _kv_set(db, f"expected_restart:{aid}", until)
+    return "applied"
+
+
+def fim_status(db):
+    enabled = _kv(db, "fim_baseline", "0") == "1"
+    groups = []
+    for g in _groups():
+        try:
+            conf = _group_conf(g)
+            ok = _has_baseline(conf)
+            groups.append({"group": g, "applied": ok, "outdated": FIM_START in conf and not ok})
+        except Exception:
+            groups.append({"group": g, "applied": None, "outdated": False})
+    return {"enabled": enabled, "paths": FIM_PATHS, "groups": groups}
+
+
+def reconcile_fim(db):
+    """Called by the background service: keep every client group on the baseline (new clients included)."""
+    choice = _kv(db, "fim_baseline")
+    if choice is None:          # nobody has chosen yet: leave group configs alone
+        return []
+    if time.time() - float(_kv(db, "fim_reconcile_ts", "0") or 0) < 600:
+        return []
+    _kv_set(db, "fim_reconcile_ts", str(time.time()))
+    enabled = choice == "1"
+    done = []
+    for g in _groups():
+        try:
+            res = apply_fim(db, g, enabled)
+        except Exception as e:
+            res = "error: " + type(e).__name__
+        if res != "unchanged":
+            done.append((g, res))
+    return done
+
+
+class FimBaseline(BaseModel):
+    enabled: bool
+
+
+@router.get("/automation/fim")
+def get_fim_baseline(user: User = Depends(soc.analyst), db: Session = Depends(get_db)):
+    return fim_status(db)
+
+
+@router.put("/automation/fim")
+def put_fim_baseline(body: FimBaseline, user: User = Depends(auth.admin_only), db: Session = Depends(get_db)):
+    _kv_set(db, "fim_baseline", "1" if body.enabled else "0")
+    results = {}
+    for g in _groups():
+        try:
+            results[g] = apply_fim(db, g, body.enabled)
+        except Exception as e:
+            results[g] = "error: " + type(e).__name__
+    _kv_set(db, "fim_reconcile_ts", str(time.time()))
+    audit.record(db, user.username, "fim.baseline", "all clients",
+                 ("ON " if body.enabled else "OFF ") + ", ".join(f"{g}={r[:12]}" for g, r in results.items())[:280])
+    return {**fim_status(db), "results": results}

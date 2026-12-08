@@ -614,3 +614,7 @@ pre.diff{white-space:pre-wrap}
   .policy{flex-direction:column;align-items:flex-start}
 }
 @media (max-width:1024px){.an-row{grid-template-columns:1fr}}
+
+.fb-paths{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.policy .tags{margin-top:8px}
+@media (max-width:760px){.fb-paths{grid-template-columns:1fr}}

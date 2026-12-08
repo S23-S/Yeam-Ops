@@ -57,9 +57,11 @@ RULES = {
     },
     "fim_critical": {
         "label": "Critical file changed", "severity": "high",
-        "about": "File integrity monitoring saw a change to a sensitive file (needs syscheck enabled on agents).",
-        "params": {"paths": "/etc/passwd, /etc/shadow, /etc/sudoers, /etc/ssh/sshd_config, /root/.ssh/authorized_keys, "
-                            "C:\\Windows\\System32\\drivers\\etc\\hosts", "response": "none"},
+        "about": "A sensitive file or folder changed: accounts, sudo, SSH keys, cron, services, hosts, scheduled tasks, startup (MITRE T1053, T1543, T1098).",
+        "params": {"paths": "/etc/passwd, /etc/shadow, /etc/group, /etc/sudoers, /etc/sudoers.d, /etc/ssh, /root/.ssh, "
+                            "/etc/cron.d, /etc/crontab, /var/spool/cron, /etc/systemd/system, "
+                            "C:\\Windows\\System32\\drivers\\etc\\hosts, C:\\Windows\\System32\\Tasks, "
+                            "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup", "response": "none"},
     },
     "agent_offline": {
         "label": "Machine offline", "severity": "medium",
