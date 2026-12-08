@@ -412,3 +412,81 @@ def list_clients():
             c["agents"] = len(_approved_ids(c["name"]))
         out.append(c)
     return out
+
+
+# ---- SOC additions: source IP on alerts, fetch by id, recent source IPs ----
+ALERT_FIELDS.append("data.srcip")
+if "_slim_base" not in globals():
+    _slim_base = _slim
+
+
+def _slim(src):
+    """Adds src_ip (Linux data.srcip or Windows ipAddress). (Redefines _slim above.)"""
+    out = _slim_base(src)
+    out["src_ip"] = src.get("data", {}).get("srcip") or out.get("win_source_ip")
+    return out
+
+
+def _search(body):
+    r = requests.post(
+        f"{INDEXER}/wazuh-alerts-*/_search",
+        json=body,
+        auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]),
+        verify=False,
+        timeout=10,
+    )
+    r.raise_for_status()
+    return r.json()
+
+
+def alerts_by_ids(alert_ids, agent_ids):
+    """The given alerts, but only those raised by agent_ids (so a client can't reach others)."""
+    if not alert_ids or not agent_ids:
+        return []
+    body = {
+        "size": len(alert_ids),
+        "_source": ALERT_FIELDS,
+        "query": {"bool": {"filter": [
+            {"terms": {"id": list(alert_ids)}},
+            {"terms": {"agent.id": list(agent_ids)}},
+        ]}},
+    }
+    return [_slim(h["_source"]) for h in _search(body)["hits"]["hits"]]
+
+
+def alerts_from_ip(ip, agent_ids, hours=24, n=50):
+    if not agent_ids:
+        return []
+    body = {
+        "size": n,
+        "sort": [{"timestamp": {"order": "desc"}}],
+        "_source": ALERT_FIELDS,
+        "query": {"bool": {"filter": [
+            {"terms": {"agent.id": list(agent_ids)}},
+            {"range": {"@timestamp": {"gte": f"now-{hours}h"}}},
+            {"bool": {"should": [
+                {"term": {"data.srcip": ip}},
+                {"term": {"data.win.eventdata.ipAddress": ip}},
+            ], "minimum_should_match": 1}},
+        ]}},
+    }
+    return [_slim(h["_source"]) for h in _search(body)["hits"]["hits"]]
+
+
+def recent_source_ips(hours=2, size=200):
+    """{ip: set(agent ids)} for source IPs seen in alerts in the last N hours."""
+    out = {}
+    for field in ("data.srcip", "data.win.eventdata.ipAddress"):
+        body = {
+            "size": 0,
+            "query": {"range": {"@timestamp": {"gte": f"now-{hours}h"}}},
+            "aggs": {"ip": {"terms": {"field": field, "size": size},
+                            "aggs": {"ag": {"terms": {"field": "agent.id", "size": 50}}}}},
+        }
+        try:
+            buckets = _search(body)["aggregations"]["ip"]["buckets"]
+        except Exception:
+            continue
+        for b in buckets:
+            out.setdefault(str(b["key"]), set()).update(str(x["key"]) for x in b["ag"]["buckets"])
+    return out

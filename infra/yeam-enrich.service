@@ -1,0 +1,14 @@
+[Unit]
+Description=Yeam Ops IP reputation enricher (Shuffle + AbuseIPDB)
+After=network-online.target docker.service yeam-api.service
+
+[Service]
+User=yeam
+WorkingDirectory=/home/yeam/Yeam-Ops/backend
+EnvironmentFile=/home/yeam/Yeam-Ops/backend/.env
+ExecStart=/home/yeam/Yeam-Ops/backend/venv/bin/python enricher.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

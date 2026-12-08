@@ -1,221 +1,386 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Yeam Ops</title>
+<link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 <script src="app.js" defer></script>
 <script src="pages.js" defer></script>
+<script src="soc.js" defer></script>
+<script src="automation.js" defer></script>
 <script src="admin.js" defer></script>
 <script src="pending.js" defer></script>
 <script src="wizard.js" defer></script>
+<script src="ui.js" defer></script>
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 5v8c0 8-5 13-12 15C9 28 4 23 4 15V7z"/><circle cx="16" cy="15" r="4.5"/></svg>
-    <span>Yeam <b>Ops</b></span>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.8l7.5 3v5.6c0 4.8-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5-7.5-9.8V5.8z"/><path d="M8.8 12l2.2 2.2 4.3-4.4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0112 0c0 4.6 1.8 6 1.8 6H4.2S6 14.1 6 9.5z"/><path d="M10 19a2 2 0 004 0"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20c0-3.5 2.9-5.5 6.2-5.5s6.2 2 6.2 5.5"/><path d="M15.5 4.8a3.4 3.4 0 010 6.4M17.8 14.7c2 .7 3.4 2.4 3.4 5.3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.2 8-6.2s8 2.2 8 6.2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.5a4 4 0 018 0v3"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.6A9.8 9.8 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 01-3.2 3.9M6.2 6.9C3.9 8.5 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14.5 4.5H18a2 2 0 012 2v11a2 2 0 01-2 2h-3.5"/><path d="M10 16.5L5.5 12 10 7.5M5.5 12H15"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H12l-1 8 8.5-11H12z"/></symbol>
+  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6.4-6.4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-6.5 18-4-7.5L3 9.5z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21.5c-4 0-6.8-2.8-6.8-6.5 0-4.5 4.3-6.6 4.8-11.5 3 1.8 4.6 4.6 4.6 7.2 1-.6 1.7-1.7 1.9-2.9 1.5 1.5 2.3 3.6 2.3 6.2 0 4.2-2.8 7.5-6.8 7.5z"/></symbol>
+  <symbol id="i-eye-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.7v.2"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 012-2h4l2 2.2h7a2 2 0 012 2v8.8a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/><path d="M3.5 10.5h17"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M6 9.5a6 6 0 0110.6-3.8M18 9.5c0 4.6 1.8 6 1.8 6H8"/><path d="M10 19a2 2 0 004 0M3.5 3.5l17 17"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.5l8.5 4.5-8.5 4.5L3.5 8z"/><path d="M3.5 12.5l8.5 4.5 8.5-4.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4.5 5.5h15a1 1 0 011 1v9a1 1 0 01-1 1h-8l-4.5 3.5v-3.5h-2.5a1 1 0 01-1-1v-9a1 1 0 011-1z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 11V5.5a1.5 1.5 0 013 0V11M11 10V4a1.5 1.5 0 013 0v6M14 10V5.5a1.5 1.5 0 013 0V13c0 4-2.5 7.5-6.5 7.5-2.5 0-4-1.2-5.3-3.2L3.6 14a1.5 1.5 0 012.5-1.6L8 14.5V8"/></symbol>
+</svg>
+
+<div class="prefs">
+  <button id="lang" type="button" class="icon-btn text-btn" title="Language"></button>
+  <button id="theme" type="button" class="icon-btn" aria-label="Toggle light or dark theme"><svg class="ic ic-sun"><use href="#i-sun"/></svg><svg class="ic ic-moon"><use href="#i-moon"/></svg></button>
+</div>
+
+<!-- ============ LOGIN ============ -->
+<section id="login-view" class="login">
+  <div class="login-hero">
+    <div class="hero-grid" aria-hidden="true"></div>
+    <svg class="hero-radar" viewBox="0 0 400 400" aria-hidden="true">
+      <circle cx="200" cy="200" r="190"/><circle cx="200" cy="200" r="140"/><circle cx="200" cy="200" r="90"/><circle cx="200" cy="200" r="40"/>
+      <path d="M200 10v380M10 200h380"/>
+      <g class="sweep"><path d="M200 200L200 10A190 190 0 0 1 334 66z"/></g>
+      <circle class="blip b1" cx="268" cy="118" r="4"/><circle class="blip b2" cx="120" cy="262" r="4"/><circle class="blip b3" cx="292" cy="250" r="3"/>
+    </svg>
+    <div class="hero-inner">
+      <div class="brand brand-lg">
+        <span class="logo"><svg><use href="#i-shield"/></svg></span>
+        <span>Yeam <b>Ops</b></span>
+      </div>
+      <div class="hero-copy">
+        <span class="eyebrow" data-i="soc"></span>
+        <h1 data-i="tagline"></h1>
+        <p data-i="sub"></p>
+      </div>
+      <ul class="hero-feats">
+        <li><span class="feat-ico"><svg><use href="#i-radar"/></svg></span><div><b data-i="f1t"></b><span data-i="f1d"></span></div></li>
+        <li><span class="feat-ico"><svg><use href="#i-bolt"/></svg></span><div><b data-i="f2t"></b><span data-i="f2d"></span></div></li>
+        <li><span class="feat-ico"><svg><use href="#i-send"/></svg></span><div><b data-i="f3t"></b><span data-i="f3d"></span></div></li>
+      </ul>
+      <p class="hero-foot">Wazuh · Shuffle · AbuseIPDB</p>
+    </div>
   </div>
-  <div class="tools">
-    <label id="client-wrap" class="pill-sel hide"><span data-i="client"></span><select id="client"></select></label>
-    <span id="who" class="muted"></span>
-    <button id="lang" type="button" class="ghost"></button>
-    <button id="out" type="button" class="ghost hide" data-i="logout"></button>
-  </div>
-</header>
-<main>
-<section id="login-view">
-  <div class="login-card">
-    <div class="login-art"><h2 data-i="tagline"></h2><p data-i="sub"></p></div>
-    <form id="login-form">
-      <h3 data-i="signin"></h3>
-      <label><span data-i="user"></span><input id="u" autocomplete="username" required maxlength="64"></label>
-      <label><span data-i="pass"></span><input id="p" type="password" autocomplete="current-password" required></label>
-      <button type="submit" class="primary" data-i="go"></button>
-      <p id="err" class="err"></p>
+  <div class="login-side">
+    <form id="login-form" novalidate>
+      <div class="brand brand-sm"><span class="logo"><svg><use href="#i-shield"/></svg></span><span>Yeam <b>Ops</b></span></div>
+      <div>
+        <h2 data-i="signin"></h2>
+        <p class="muted" data-i="signin_sub"></p>
+      </div>
+      <label class="field">
+        <span data-i="user"></span>
+        <span class="input-wrap"><svg class="ic"><use href="#i-user"/></svg><input id="u" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"></span>
+      </label>
+      <label class="field">
+        <span data-i="pass"></span>
+        <span class="input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input id="p" type="password" autocomplete="current-password" required>
+          <button id="pw-toggle" type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false"><svg class="ic ic-show"><use href="#i-eye"/></svg><svg class="ic ic-hide"><use href="#i-eye-off"/></svg></button></span>
+      </label>
+      <p id="err" class="err" role="alert" aria-live="assertive"></p>
+      <button id="login-btn" type="submit" class="primary btn-lg"><span class="spinner" aria-hidden="true"></span><span data-i="go"></span></button>
+      <p class="login-note muted"><svg class="ic"><use href="#i-lock"/></svg><span data-i="secure_note"></span></p>
     </form>
   </div>
 </section>
+
+<!-- ============ APP ============ -->
 <div id="app-view" class="shell hide">
   <nav class="side-nav" aria-label="Main">
-    <button id="nav-toggle" type="button" class="ghost nav-toggle" aria-label="Collapse"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <a href="#overview" data-page="overview" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span data-i="nav_overview"></span></a>
-    <a href="#alerts" data-page="alerts"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0112 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 19a2 2 0 004 0"/></svg><span data-i="nav_alerts"></span></a>
-    <a href="#machines" data-page="machines"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span data-i="nav_machines"></span></a>
-  <a href="#admin" data-page="admin" class="admin-only"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span data-i="nav_admin"></span></a>
+    <div class="brand"><span class="logo"><svg><use href="#i-shield"/></svg></span><span class="brand-txt">Yeam <b>Ops</b></span></div>
+    <span class="nav-label" data-i="nav_monitor"></span>
+    <a href="#overview" data-page="overview" class="on"><svg class="ic"><use href="#i-grid"/></svg><span data-i="nav_overview"></span></a>
+    <a href="#alerts" data-page="alerts"><svg class="ic"><use href="#i-bell"/></svg><span data-i="nav_alerts"></span></a>
+    <a href="#cases" data-page="cases" class="staff-only"><svg class="ic"><use href="#i-folder"/></svg><span data-i="nav_cases"></span><b id="nav-cases-n" class="nav-count"></b></a>
+    <a href="#machines" data-page="machines"><svg class="ic"><use href="#i-monitor"/></svg><span data-i="nav_machines"></span></a>
+    <span class="nav-label admin-label" data-i="nav_manage"></span>
+    <a href="#admin" data-page="admin" class="admin-only"><svg class="ic"><use href="#i-users"/></svg><span data-i="nav_admin"></span></a>
+    <div class="nav-foot">
+      <button id="nav-toggle" type="button" class="nav-toggle" aria-label="Collapse sidebar"><svg class="ic"><use href="#i-chev"/></svg><span data-i="collapse"></span></button>
+    </div>
   </nav>
+
   <div class="content">
-  <section id="page-overview" class="page on">
-    <div class="title-row">
-      <div><h1 data-i="overview"></h1><p class="muted" data-i="last24"></p></div>
-      <span id="status" class="muted"></span>
-    </div>
-    <div class="kpis">
-      <div class="card kpi k-crit"><span data-i="critical"></span><b id="n-critical">0</b></div>
-      <div class="card kpi k-high"><span data-i="high"></span><b id="n-high">0</b></div>
-      <div class="card kpi k-med"><span data-i="medium"></span><b id="n-medium">0</b></div>
-      <div class="card kpi k-low"><span data-i="low"></span><b id="n-low">0</b></div>
-    </div>
-    <div class="row2">
-      <div class="card"><h3 data-i="sevmix"></h3><div id="donut"></div></div>
-      <div class="card"><h3 data-i="perhour"></h3><div id="bars"></div>
-        <div class="axis"><span data-i="ago"></span><span data-i="now"></span></div></div>
-    </div>
-    <div class="row3">
-      <div class="card">
-        <div class="card-head">
-          <h3 data-i="queue"></h3>
-          <div class="ctl">
-            <div class="seg">
-              <button type="button" data-cat="threats" class="on" data-i="threats"></button>
-              <button type="button" data-cat="posture" data-i="posture"></button>
+    <header class="topbar">
+      <label id="client-wrap" class="client-sel hide"><span class="muted" data-i="client"></span><select id="client"></select></label>
+      <span class="live"><i></i><span id="status" class="muted"></span></span>
+      <div class="user-box">
+        <span class="avatar"><svg class="ic"><use href="#i-user"/></svg></span>
+        <span id="who"></span>
+        <button id="out" type="button" class="icon-btn hide" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg><span class="sr" data-i="logout"></span></button>
+      </div>
+    </header>
+
+    <main>
+    <!-- Overview -->
+    <section id="page-overview" class="page on">
+      <div class="title-row">
+        <div><h1 data-i="overview"></h1><p class="muted" data-i="last24"></p></div>
+      </div>
+      <div class="kpis">
+        <div class="card kpi k-crit"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-flame"/></svg></span><span data-i="critical"></span></div><b id="n-critical">0</b></div>
+        <div class="card kpi k-high"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-alert"/></svg></span><span data-i="high"></span></div><b id="n-high">0</b></div>
+        <div class="card kpi k-med"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-eye-dot"/></svg></span><span data-i="medium"></span></div><b id="n-medium">0</b></div>
+        <div class="card kpi k-low"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-info"/></svg></span><span data-i="low"></span></div><b id="n-low">0</b></div>
+      </div>
+      <div class="row2">
+        <div class="card"><div class="card-head"><h3 data-i="sevmix"></h3></div><div id="donut"></div>
+          <ul class="legend"><li class="lg-crit" data-i="critical"></li><li class="lg-high" data-i="high"></li><li class="lg-med" data-i="medium"></li><li class="lg-low" data-i="low"></li></ul></div>
+        <div class="card"><div class="card-head"><h3 data-i="perhour"></h3></div><div id="bars"></div>
+          <div class="axis"><span data-i="ago"></span><span data-i="now"></span></div></div>
+      </div>
+      <div class="row3">
+        <div class="card">
+          <div class="card-head">
+            <h3 data-i="queue"></h3>
+            <div class="ctl">
+              <div class="seg">
+                <button type="button" data-cat="threats" class="on" data-i="threats"></button>
+                <button type="button" data-cat="posture" data-i="posture"></button>
+              </div>
+              <select id="lvl" aria-label="Minimum level">
+                <option value="0" data-i="all"></option>
+                <option value="5" selected>5+</option>
+                <option value="7">7+</option>
+                <option value="10">10+</option>
+              </select>
+              <button id="refresh" type="button" class="btn-sec"><svg class="ic"><use href="#i-refresh"/></svg><span data-i="refresh"></span></button>
             </div>
-            <select id="lvl">
-              <option value="0" data-i="all"></option>
-              <option value="5" selected>5+</option>
-              <option value="7">7+</option>
-              <option value="10">10+</option>
-            </select>
-            <button id="refresh" type="button" data-i="refresh"></button>
+          </div>
+          <div class="scroll"><table>
+            <thead><tr><th data-i="time"></th><th data-i="level"></th><th data-i="agent"></th>
+              <th data-i="desc"></th><th class="col-who" data-i="who2"></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table></div>
+          <div id="empty" class="empty hide"><svg class="ic"><use href="#i-shield"/></svg><span data-i="none"></span></div>
+        </div>
+        <div class="side">
+          <div class="card">
+            <div class="card-head"><h3 data-i="machines"></h3><span id="m-count" class="badge"></span></div>
+            <ul id="agents" class="list"></ul>
+            <div id="no-agents" class="empty hide"><svg class="ic"><use href="#i-monitor"/></svg><span data-i="nomachines"></span></div>
+          </div>
+          <div id="lookup-box" class="card lookup">
+            <div class="card-head"><h3 data-i="lookupip"></h3><span class="badge badge-acc">AbuseIPDB</span></div>
+            <p class="muted small" data-i="lookup_help"></p>
+            <div class="search-row"><span class="input-wrap"><svg class="ic"><use href="#i-search"/></svg><input id="ip" maxlength="45" placeholder="8.8.8.8" inputmode="decimal" spellcheck="false"></span><button id="lookup-go" type="button" class="primary" data-i="check"></button></div>
+            <div id="lookup-out"></div>
           </div>
         </div>
-        <div class="scroll"><table>
-          <thead><tr><th data-i="time"></th><th data-i="level"></th><th data-i="agent"></th>
-            <th data-i="desc"></th><th class="col-who" data-i="who2"></th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table></div>
-        <p id="empty" class="muted hide" data-i="none"></p>
       </div>
-      <div class="side">
-        <div class="card">
-          <div class="card-head"><h3 data-i="machines"></h3><span id="m-count" class="muted"></span></div>
-          <ul id="agents" class="list"></ul>
-          <p id="no-agents" class="muted hide" data-i="nomachines"></p>
-        </div>
-        <div id="lookup-box" class="card">
-          <h3 data-i="lookupip"></h3>
-          <div class="ctl"><input id="ip" maxlength="45" placeholder="8.8.8.8"><button id="lookup-go" type="button" class="primary" data-i="check"></button></div>
-          <div id="lookup-out"></div>
-        </div>
+    </section>
+
+    <!-- Alerts -->
+    <section id="page-alerts" class="page">
+      <div class="title-row">
+        <div><h1 data-i="pg_alerts"></h1><p class="muted" id="a-count"></p></div>
+        <button id="sup-open" type="button" class="btn-sec staff-only"><svg class="ic"><use href="#i-mute"/></svg><span data-i="sup_rules"></span><b id="sup-n" class="nav-count"></b></button>
       </div>
-    </div>
-  </section>
-  <section id="page-alerts" class="page">
-    <div class="title-row"><div><h1 data-i="pg_alerts"></h1><p class="muted" id="a-count"></p></div></div>
-    <div class="card">
-      <div class="card-head">
-        <div class="ctl">
+      <div class="card">
+        <div class="toolbar">
           <div class="tabs">
             <button type="button" data-acat="threats" class="on" data-i="threats"></button>
             <button type="button" data-acat="posture" data-i="posture"></button>
           </div>
-          <select id="a-lvl">
-            <option value="0" data-i="all"></option>
+          <select id="a-status" class="staff-only" aria-label="Status">
+            <option value="open" data-i="st_open" selected></option>
+            <option value="all" data-i="all"></option>
+            <option value="ack" data-i="st_ack"></option>
+            <option value="fp" data-i="st_fp"></option>
+            <option value="escalated" data-i="st_esc"></option>
+          </select>
+          <select id="a-lvl" aria-label="Minimum level">
+            <option value="0" data-i="all_levels"></option>
             <option value="5" selected>5+</option>
             <option value="7">7+</option>
             <option value="10">10+</option>
+            <option value="12">12+</option>
           </select>
-          <input id="a-q" type="search" maxlength="60">
+          <span class="input-wrap grow"><svg class="ic"><use href="#i-search"/></svg><input id="a-q" type="search" maxlength="60"></span>
+          <label class="switch"><input id="a-group" type="checkbox" checked><span data-i="group_similar"></span></label>
+          <label class="switch staff-only"><input id="a-supp" type="checkbox"><span data-i="show_supp"></span></label>
+          <button id="a-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
         </div>
-        <button id="a-refresh" type="button" data-i="refresh"></button>
+        <div id="bulk" class="bulk hide" role="region" aria-label="Bulk actions">
+          <b id="bulk-n"></b>
+          <button type="button" data-bulk="ack" class="btn-sec"><svg class="ic"><use href="#i-check"/></svg><span data-i="act_ack"></span></button>
+          <button type="button" data-bulk="fp" class="btn-sec"><svg class="ic"><use href="#i-ban"/></svg><span data-i="act_fp"></span></button>
+          <button type="button" data-bulk="case" class="primary"><svg class="ic"><use href="#i-folder"/></svg><span data-i="act_case"></span></button>
+          <span class="bulk-add"><select id="bulk-case" aria-label="Add to case"></select><button type="button" data-bulk="link" class="btn-sec" data-i="act_link"></button></span>
+          <button type="button" data-bulk="clear" class="ghost" data-i="clear"></button>
+        </div>
+        <div class="scroll"><table class="alerts-t">
+          <thead><tr><th class="cb staff-only"><input id="a-all" type="checkbox" aria-label="Select all"></th><th data-i="time"></th><th data-i="level"></th><th data-i="agent"></th>
+            <th data-i="desc"></th><th class="col-who" data-i="src"></th><th class="staff-only" data-i="status"></th></tr></thead>
+          <tbody id="a-rows"></tbody>
+        </table></div>
+        <div id="a-empty" class="empty hide"><svg class="ic"><use href="#i-shield"/></svg><span data-i="none"></span></div>
       </div>
-      <div class="scroll"><table>
-        <thead><tr><th data-i="time"></th><th data-i="level"></th><th data-i="agent"></th>
-          <th data-i="desc"></th><th class="col-who" data-i="who2"></th></tr></thead>
-        <tbody id="a-rows"></tbody>
-      </table></div>
-      <p id="a-empty" class="muted hide" data-i="none"></p>
-    </div>
-  </section>
-  <section id="page-admin" class="page">
-    <div class="title-row"><div><h1 data-i="nav_admin"></h1><p class="muted">Users and audit log</p></div><span id="au-msg" class="muted"></span><button id="wiz-open" type="button" class="primary">＋ Add client</button></div>
-    <div class="tabs2"><button type="button" data-atab="users" class="on">Users</button><button type="button" data-atab="audit">Audit log</button></div>
-    <div id="au-users">
-      <div id="wiz-card" class="card hide">
-        <div class="card-head"><h3>Add a client</h3><button id="wiz-close" type="button" class="ghost" aria-label="Close">✕</button></div>
-        <div class="stepper"><span data-s="1" class="on">1 · Name</span><span data-s="2">2 · Install</span><span data-s="3">3 · Approve</span><span data-s="4">4 · Login</span></div>
-        <p id="wiz-msg" class="err"></p>
-        <div id="wiz-1">
-          <div class="wiz-row">
-            <input id="wiz-name" placeholder="Display name, e.g. ACLEDA Bank" maxlength="80">
-            <input id="wiz-id" placeholder="short id, e.g. acleda" maxlength="40">
-            <button id="wiz-create" type="button" class="primary">Create client</button>
+    </section>
+
+    <!-- Cases -->
+    <section id="page-cases" class="page">
+      <div class="title-row">
+        <div><h1 data-i="nav_cases"></h1><p class="muted" data-i="cases_sub"></p></div>
+        <button id="c-new" type="button" class="primary"><svg class="ic"><use href="#i-plus"/></svg><span data-i="new_case"></span></button>
+      </div>
+      <div class="kpis kpis-5">
+        <div class="card kpi k-med click" data-goto="decision"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-hand"/></svg></span><span data-i="q_decision"></span></div><b id="cm-decision">0</b></div>
+        <div class="card kpi k-acc click" data-goto="contained"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-shield"/></svg></span><span data-i="q_contained"></span></div><b id="cm-contained">0</b></div>
+        <div class="card kpi k-high click" data-goto="investigating"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-search"/></svg></span><span data-i="q_investigating"></span></div><b id="cm-investigating">0</b></div>
+        <div class="card kpi k-low"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-clock"/></svg></span><span data-i="m_mtta"></span></div><b id="cm-mtta">—</b></div>
+        <div class="card kpi k-ok"><div class="kpi-top"><span class="kpi-ico"><svg class="ic"><use href="#i-check"/></svg></span><span data-i="m_mttr"></span></div><b id="cm-mttr">—</b></div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <div class="tabs" id="c-tabs">
+            <button type="button" data-cf="decision" class="on"><span data-i="q_decision"></span><b class="tab-n" id="cn-decision"></b></button>
+            <button type="button" data-cf="contained"><span data-i="q_contained"></span><b class="tab-n" id="cn-contained"></b></button>
+            <button type="button" data-cf="investigating"><span data-i="q_investigating"></span><b class="tab-n" id="cn-investigating"></b></button>
+            <button type="button" data-cf="mine" data-i="cf_mine"></button>
+            <button type="button" data-cf="closed" data-i="cf_closed"></button>
+            <button type="button" data-cf="all" data-i="all"></button>
           </div>
-          <p class="muted">The short id is permanent (lowercase letters, digits, dashes). The display name is what people see and can be changed later.</p>
+          <select id="c-client" aria-label="Client"></select>
+          <span class="input-wrap grow"><svg class="ic"><use href="#i-search"/></svg><input id="c-q" type="search" maxlength="60"></span>
+          <button id="c-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
         </div>
-        <div id="wiz-2" class="hide">
-          <div class="wiz-row">
-            <div class="tabs3"><button type="button" data-os="windows" class="on">Windows</button><button type="button" data-os="linux">Linux</button></div>
-            <input id="wiz-agent" placeholder="Machine name (optional)" maxlength="40">
-            <button id="wiz-regen" type="button">Update</button>
+        <div class="scroll"><table>
+          <thead><tr><th data-i="case"></th><th data-i="c_title"></th><th data-i="severity"></th><th data-i="status"></th><th data-i="response"></th><th data-i="assignee"></th><th data-i="nav_alerts"></th><th data-i="updated"></th></tr></thead>
+          <tbody id="c-rows"></tbody>
+        </table></div>
+        <div id="c-empty" class="empty hide"><svg class="ic"><use href="#i-folder"/></svg><span data-i="no_cases"></span></div>
+      </div>
+    </section>
+
+    <!-- Machines -->
+    <section id="page-machines" class="page">
+      <div class="title-row"><div><h1 data-i="pg_machines"></h1><p class="muted" data-i="machines_sub"></p></div></div>
+      <div class="card">
+        <div class="scroll"><table>
+          <thead><tr><th data-i="agent"></th><th data-i="status"></th><th data-i="os"></th><th data-i="m_alerts"></th><th data-i="m_posture"></th><th data-i="seen"></th></tr></thead>
+          <tbody id="m-rows"></tbody>
+        </table></div>
+        <div id="m-empty" class="empty hide"><svg class="ic"><use href="#i-monitor"/></svg><span data-i="nomachines"></span></div>
+      </div>
+    </section>
+
+    <!-- Admin -->
+    <section id="page-admin" class="page">
+      <div class="title-row">
+        <div><h1 data-i="nav_admin"></h1><p class="muted" data-i="admin_sub"></p></div>
+        <div class="ctl"><span id="au-msg" class="err"></span><button id="wiz-open" type="button" class="primary"><svg class="ic"><use href="#i-plus"/></svg><span data-i="add_client"></span></button></div>
+      </div>
+      <div class="tabs2"><button type="button" data-atab="users" class="on" data-i="t_users"></button><button type="button" data-atab="automation" data-i="t_auto"></button><button type="button" data-atab="audit" data-i="t_audit"></button></div>
+      <div id="au-users">
+        <div id="wiz-card" class="card hide">
+          <div class="card-head"><h3 data-i="add_client"></h3><button id="wiz-close" type="button" class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+          <div class="stepper"><span data-s="1" class="on"><i>1</i><b data-i="w_s1"></b></span><span data-s="2"><i>2</i><b data-i="w_s2"></b></span><span data-s="3"><i>3</i><b data-i="w_s3"></b></span><span data-s="4"><i>4</i><b data-i="w_s4"></b></span></div>
+          <p id="wiz-msg" class="err"></p>
+          <div id="wiz-1">
+            <div class="wiz-row">
+              <input id="wiz-name" placeholder="Display name, e.g. ACLEDA Bank" maxlength="80">
+              <input id="wiz-id" placeholder="short id, e.g. acleda" maxlength="40">
+              <button id="wiz-create" type="button" class="primary" data-i="w_create"></button>
+            </div>
+            <p class="muted small" data-i="w_id_help"></p>
           </div>
-          <div id="wiz-cmds"></div>
-          <p class="muted">These commands contain the enrollment password. Share them privately, and never paste them into chats or tickets.</p>
-          <button id="wiz-next2" type="button" class="primary">I ran it, wait for the machine →</button>
+          <div id="wiz-2" class="hide">
+            <div class="wiz-row">
+              <div class="tabs3"><button type="button" data-os="windows" class="on">Windows</button><button type="button" data-os="linux">Linux</button></div>
+              <input id="wiz-agent" placeholder="Machine name (optional)" maxlength="40">
+              <button id="wiz-regen" type="button" class="btn-sec" data-i="w_update"></button>
+            </div>
+            <div id="wiz-cmds"></div>
+            <p class="note-warn small" data-i="w_secret_warn"></p>
+            <button id="wiz-next2" type="button" class="primary" data-i="w_next"></button>
+          </div>
+          <div id="wiz-3" class="hide">
+            <p id="wiz-wait" class="muted waiting"><span class="spinner"></span><span data-i="w_wait"></span></p>
+            <div class="scroll"><table>
+              <thead><tr><th data-i="th_machine"></th><th>IP</th><th></th></tr></thead>
+              <tbody id="wiz-rows"></tbody>
+            </table></div>
+          </div>
+          <div id="wiz-4" class="hide">
+            <p data-i="w_login_help"></p>
+            <div class="wiz-row">
+              <input id="wiz-login" maxlength="32" placeholder="username">
+              <button id="wiz-user" type="button" class="primary" data-i="w_login"></button>
+              <button id="wiz-done" type="button" class="btn-sec" data-i="w_finish"></button>
+            </div>
+            <div id="wiz-secret"></div>
+          </div>
         </div>
-        <div id="wiz-3" class="hide">
-          <p id="wiz-wait" class="muted">Waiting for the machine to appear. It can take a minute after the install.</p>
+        <div id="pend-card" class="card hide pend">
+          <div class="card-head"><h3 data-i="pending_title"></h3></div>
           <div class="scroll"><table>
-            <thead><tr><th>Machine</th><th>IP</th><th></th></tr></thead>
-            <tbody id="wiz-rows"></tbody>
+            <thead><tr><th data-i="th_machine"></th><th data-i="client"></th><th>IP</th><th data-i="m_added"></th><th></th></tr></thead>
+            <tbody id="pend-rows"></tbody>
           </table></div>
         </div>
-        <div id="wiz-4" class="hide">
-          <p>Create the first login for this client (role: client, the read-only safe view).</p>
-          <div class="wiz-row">
-            <input id="wiz-login" maxlength="32" placeholder="username">
-            <button id="wiz-user" type="button" class="primary">Create login</button>
-            <button id="wiz-done" type="button">Finish</button>
+        <div class="admin-grid">
+          <div class="card">
+            <div class="card-head"><h3 data-i="new_user"></h3></div>
+            <div class="stack">
+              <label class="field"><span data-i="user"></span><input id="nu-name" placeholder="username" maxlength="32" autocomplete="off"></label>
+              <label class="field"><span data-i="role"></span><select id="nu-role"><option value="analyst">analyst</option><option value="client">client</option><option value="admin">admin</option></select></label>
+              <div id="nu-clients" class="tags"></div>
+              <button id="nu-go" type="button" class="primary" data-i="create"></button>
+            </div>
+            <div id="nu-secret"></div>
           </div>
-          <div id="wiz-secret"></div>
+          <div class="card">
+            <div class="card-head"><h3 data-i="t_users"></h3></div>
+            <div class="scroll"><table>
+              <thead><tr><th data-i="user"></th><th data-i="role"></th><th data-i="status"></th><th data-i="th_clients"></th><th>Telegram</th></tr></thead>
+              <tbody id="au-rows"></tbody>
+            </table></div>
+          </div>
         </div>
       </div>
-      <div id="pend-card" class="card hide">
-        <h3>Pending machines (waiting for approval)</h3>
-        <div class="scroll"><table>
-          <thead><tr><th>Machine</th><th>Client</th><th>IP</th><th>Added</th><th></th></tr></thead>
-          <tbody id="pend-rows"></tbody>
-        </table></div>
-      </div>
-      <div class="card" style="margin-top:16px">
-        <h3>New user</h3>
-        <div class="ctl">
-          <input id="nu-name" placeholder="username" maxlength="32" autocomplete="off">
-          <select id="nu-role"><option value="analyst">analyst</option><option value="client">client</option><option value="admin">admin</option></select>
-          <button id="nu-go" type="button" class="primary">Create</button>
-        </div>
-        <div id="nu-clients" class="tags" style="margin-top:10px"></div>
-        <div id="nu-secret"></div>
-      </div>
-      <div class="card" style="margin-top:16px"><div class="scroll"><table>
-        <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Clients</th><th>Telegram</th></tr></thead>
-        <tbody id="au-rows"></tbody>
+      <div id="au-auto" class="hide"></div>
+      <div id="au-audit" class="card hide"><div class="scroll"><table>
+        <thead><tr><th data-i="time"></th><th data-i="th_actor"></th><th data-i="th_action"></th><th data-i="th_target"></th><th data-i="th_detail"></th></tr></thead>
+        <tbody id="ad-rows"></tbody>
       </table></div></div>
-    </div>
-    <div id="au-audit" class="card hide" style="margin-top:16px"><div class="scroll"><table>
-      <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
-      <tbody id="ad-rows"></tbody>
-    </table></div></div>
-  </section>
-  <section id="page-machines" class="page">
-    <div class="title-row"><div><h1 data-i="pg_machines"></h1></div></div>
-    <div class="card">
-      <div class="scroll"><table>
-        <thead><tr><th data-i="agent"></th><th data-i="status"></th><th data-i="os"></th><th data-i="m_alerts"></th><th data-i="m_posture"></th><th data-i="seen"></th></tr></thead>
-        <tbody id="m-rows"></tbody>
-      </table></div>
-      <p id="m-empty" class="muted hide" data-i="nomachines"></p>
-    </div>
-  </section>
+    </section>
+    </main>
   </div>
 </div>
-</main>
+
 <div id="scrim" class="scrim hide"></div>
 <aside id="drawer" class="drawer hide" role="dialog" aria-modal="true" aria-labelledby="d-title">
   <div class="drawer-head">
     <div><span id="d-pill" class="pill low"></span><h2 id="d-title"></h2></div>
-    <button id="d-close" type="button" class="ghost" aria-label="Close">✕</button>
+    <button id="d-close" type="button" class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
   </div>
   <div id="d-body" class="drawer-body"></div>
 </aside>

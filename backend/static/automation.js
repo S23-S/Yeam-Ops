@@ -1,0 +1,257 @@
+// Admin → Automation tab: detection rules, auto-assignment, engine status.
+(() => {
+  "use strict";
+  Object.assign(T.en, {
+    t_auto: "Automation", au_title: "Detection & response automation",
+    au_flow1: "Wazuh alerts", au_flow2: "Detection rules", au_flow3: "Case (grouped)", au_flow4: "Playbook", au_flow5: "Analyst review",
+    au_flow4d: "assign · Telegram · Shuffle", au_flow3d: "one attack = one case",
+    au_last: "Engine", au_never: "Not run yet. The yeam-enrich service runs it every 30 seconds.",
+    au_scanned: "alerts scanned", au_opened: "opened", au_updated: "updated",
+    au_hook_on: "Shuffle case webhook connected", au_hook_off: "Shuffle case webhook not set (optional: SHUFFLE_CASE_WEBHOOK in .env)",
+    au_assign: "Auto-assignment", au_rr: "Rotation", au_oncall: "On-call", au_off: "Off",
+    au_rr_d: "New cases rotate between analysts allowed to see that client.",
+    au_oncall_d: "Every new case goes to one person (falls back to rotation if they can't see the client).",
+    au_off_d: "Cases stay unassigned until someone takes them.", au_save: "Save",
+    au_rules: "Detection rules", au_7d: "cases in 7 days", au_saved: "Saved", au_readonly: "Only admins can change these settings.",
+    p_min_level: "Minimum level", p_failures: "Failed logins", p_window_minutes: "Within (minutes)",
+    p_min_score: "Minimum AbuseIPDB score", p_paths: "Watched files (comma separated)", p_minutes: "Offline for (minutes)",
+    p_response: "Response", r_auto: "🛡 Auto-block the source IP", r_rec: "⚖️ Recommend block (analyst decides)", r_none: "Case only (analyst decides)",
+    rs_title: "Response & containment", rs_dur: "Block duration",
+    rs_about: "Blocks use Wazuh active response (Linux firewall-drop, Windows netsh) on the attacked machine and expire on their own.",
+    rs_private: "Allow automatic blocks of private / internal IPs", rs_allow: "Never block (IPs or networks, comma separated)",
+    rs_allow_note: "Always protected as well: localhost, the Wazuh manager and every enrolled machine's own IP.",
+  });
+  Object.assign(T.km, {
+    t_auto: "ស្វ័យប្រវត្តិកម្ម", au_title: "ការរកឃើញ និងការឆ្លើយតបស្វ័យប្រវត្តិ",
+    au_flow1: "ការជូនដំណឹង Wazuh", au_flow2: "ច្បាប់រកឃើញ", au_flow3: "ករណី (ដាក់ជាក្រុម)", au_flow4: "Playbook", au_flow5: "អ្នកវិភាគពិនិត្យ",
+    au_flow4d: "ចាត់តាំង · Telegram · Shuffle", au_flow3d: "ការវាយប្រហារមួយ = ករណីមួយ",
+    au_last: "ម៉ាស៊ីនរកឃើញ", au_never: "មិនទាន់ដំណើរការ។ សេវា yeam-enrich ដំណើរការរៀងរាល់ ៣០ វិនាទី។",
+    au_scanned: "ការជូនដំណឹងបានស្កេន", au_opened: "បានបើក", au_updated: "បានធ្វើបច្ចុប្បន្នភាព",
+    au_hook_on: "Shuffle webhook បានភ្ជាប់", au_hook_off: "មិនទាន់កំណត់ Shuffle webhook (ជាជម្រើស)",
+    au_assign: "ការចាត់តាំងស្វ័យប្រវត្តិ", au_rr: "វេនគ្នា", au_oncall: "អ្នកប្រចាំការ", au_off: "បិទ",
+    au_rr_d: "ករណីថ្មីត្រូវបានចែកវេនគ្នាក្នុងចំណោមអ្នកវិភាគ។",
+    au_oncall_d: "ករណីថ្មីទាំងអស់ទៅមនុស្សម្នាក់។",
+    au_off_d: "ករណីនៅតែមិនចាត់តាំងរហូតដល់មាននរណាម្នាក់ទទួលយក។", au_save: "រក្សាទុក",
+    au_rules: "ច្បាប់រកឃើញ", au_7d: "ករណីក្នុង ៧ ថ្ងៃ", au_saved: "បានរក្សាទុក", au_readonly: "មានតែអ្នកគ្រប់គ្រងទេដែលអាចផ្លាស់ប្តូរ។",
+    p_min_level: "កម្រិតអប្បបរមា", p_failures: "ការចូលបរាជ័យ", p_window_minutes: "ក្នុងរយៈពេល (នាទី)",
+    p_min_score: "ពិន្ទុ AbuseIPDB អប្បបរមា", p_paths: "ឯកសារដែលតាមដាន", p_minutes: "ដាច់ក្នុងរយៈពេល (នាទី)",
+    p_response: "ការឆ្លើយតប", r_auto: "🛡 បិទ IP ប្រភពដោយស្វ័យប្រវត្តិ", r_rec: "⚖️ ណែនាំឱ្យបិទ (អ្នកវិភាគសម្រេច)", r_none: "តែករណី (អ្នកវិភាគសម្រេច)",
+    rs_title: "ការឆ្លើយតប និងការទប់ស្កាត់", rs_dur: "រយៈពេលបិទ",
+    rs_about: "ការបិទប្រើ Wazuh active response លើម៉ាស៊ីនដែលរងការវាយប្រហារ ហើយផុតកំណត់ដោយខ្លួនឯង។",
+    rs_private: "អនុញ្ញាតឱ្យបិទ IP ឯកជនដោយស្វ័យប្រវត្តិ", rs_allow: "កុំបិទ (IP ឬបណ្តាញ)",
+    rs_allow_note: "ការពារជានិច្ច៖ localhost, Wazuh manager និង IP របស់ម៉ាស៊ីនដែលបានចុះឈ្មោះ។",
+  });
+  const tx = (k) => T[lang][k] || T.en[k] || k;
+  const SEV = ["low", "medium", "high", "critical"];
+  let data = null;
+
+  async function call(method, path, body) {
+    try {
+      const r = await api(path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+      let d = null;
+      try { d = await r.json(); } catch (e) { /* empty */ }
+      return r.ok ? d : { error: d && typeof d.detail === "string" ? d.detail : "Request failed (" + r.status + ")" };
+    } catch (e) { return { error: "" }; }
+  }
+
+  function since(sec) {
+    const d = Math.max(0, Date.now() / 1000 - sec);
+    return d < 60 ? Math.round(d) + "s" : d < 3600 ? Math.round(d / 60) + "m" : Math.round(d / 3600) + "h";
+  }
+
+  async function load() {
+    const d = await call("GET", "/automation");
+    if (!d || d.error) { $("au-auto").replaceChildren(el("p", "err", d && d.error || "Failed to load")); return; }
+    data = d;
+    render();
+  }
+
+  function flow() {
+    const wrap = el("div", "flow");
+    [["au_flow1", null], ["au_flow2", null], ["au_flow3", "au_flow3d"], ["au_flow4", "au_flow4d"], ["au_flow5", null]].forEach(([k, d], i) => {
+      if (i) wrap.appendChild(el("span", "flow-arrow", "→"));
+      const s = el("div", "flow-step" + (i === 4 ? " human" : ""));
+      s.appendChild(el("b", "", tx(k)));
+      if (d) s.appendChild(el("small", "", tx(d)));
+      wrap.appendChild(s);
+    });
+    return wrap;
+  }
+
+  function render() {
+    const root = $("au-auto");
+    root.replaceChildren();
+    const edit = data.can_edit;
+
+    // engine status
+    const top = el("div", "card au-top");
+    top.appendChild(el("h3", "", tx("au_title")));
+    top.appendChild(flow());
+    const st = el("div", "au-status");
+    const l = data.last_run;
+    const dot = el("span", "dot " + (l && Date.now() / 1000 - l.at < 120 ? "up" : "down"));
+    st.appendChild(dot);
+    st.appendChild(el("span", "", l
+      ? tx("au_last") + ": " + since(l.at) + " " + tx("t_ago") + " · " + l.alerts + " " + tx("au_scanned") + " · " +
+        l.opened + " " + tx("au_opened") + " · " + l.updated + " " + tx("au_updated") + " · " + l.ms + " ms"
+      : tx("au_never")));
+    top.appendChild(st);
+    top.appendChild(el("div", "muted small", data.shuffle_hook ? "✓ " + tx("au_hook_on") : tx("au_hook_off")));
+    if (!edit) top.appendChild(el("p", "note-warn small", tx("au_readonly")));
+    root.appendChild(top);
+
+    // assignment
+    const as = el("div", "card");
+    as.appendChild(el("div", "card-head")).appendChild(el("h3", "", tx("au_assign")));
+    const seg = el("div", "seg");
+    let mode = data.assign.mode;
+    const desc = el("p", "muted small");
+    const oncall = el("select");
+    data.staff.forEach((u) => { const o = el("option", "", u); o.value = u; oncall.appendChild(o); });
+    if (data.assign.oncall) oncall.value = data.assign.oncall;
+    const sync = () => {
+      seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+      desc.textContent = tx(mode === "round_robin" ? "au_rr_d" : mode === "oncall" ? "au_oncall_d" : "au_off_d");
+      oncall.classList.toggle("hide", mode !== "oncall");
+    };
+    [["round_robin", "au_rr"], ["oncall", "au_oncall"], ["none", "au_off"]].forEach(([m, k]) => {
+      const b = el("button", "", tx(k));
+      b.type = "button"; b.dataset.m = m; b.disabled = !edit;
+      b.addEventListener("click", () => { mode = m; sync(); });
+      seg.appendChild(b);
+    });
+    const row = el("div", "ctl");
+    row.append(seg, oncall);
+    const msg = el("span", "muted small");
+    if (edit) {
+      const save = el("button", "primary", tx("au_save"));
+      save.type = "button";
+      save.addEventListener("click", async () => {
+        const r = await call("PUT", "/automation/assign", { mode, oncall: mode === "oncall" ? oncall.value : null });
+        msg.textContent = r && !r.error ? tx("au_saved") : (r && r.error) || "";
+        msg.className = r && !r.error ? "muted small" : "err";
+      });
+      row.append(save, msg);
+    } else oncall.disabled = true;
+    as.append(row, desc);
+    root.appendChild(as);
+    sync();
+
+    root.appendChild(responseCard(edit));
+
+    // rules
+    const head = el("div", "card-head au-rules-head");
+    head.appendChild(el("h3", "", tx("au_rules")));
+    root.appendChild(head);
+    const grid = el("div", "rule-grid");
+    data.rules.forEach((r) => grid.appendChild(ruleCard(r, edit)));
+    root.appendChild(grid);
+  }
+
+  function responseCard(edit) {
+    const card = el("div", "card");
+    card.appendChild(el("div", "card-head")).appendChild(el("h3", "", tx("rs_title")));
+    card.appendChild(el("p", "muted small", tx("rs_about")));
+    const grid = el("div", "rule-params");
+    const dur = el("select");
+    [["600", "m10"], ["3600", "h1"], ["86400", "h24"]].forEach(([v, k]) => { const o = el("option", "", T[lang][k] || T.en[k]); o.value = v; dur.appendChild(o); });
+    const f1 = el("label", "field"); f1.append(el("span", "", tx("rs_dur")), dur); grid.appendChild(f1);
+    const sw = el("label", "switch rs-priv"); const pv = document.createElement("input"); pv.type = "checkbox";
+    sw.append(pv, el("span", "", tx("rs_private"))); grid.appendChild(sw);
+    const allow = el("textarea"); allow.rows = 2;
+    const f2 = el("label", "field wide"); f2.append(el("span", "", tx("rs_allow")), allow); grid.appendChild(f2);
+    card.appendChild(grid);
+    card.appendChild(el("p", "muted small", tx("rs_allow_note")));
+    const msg = el("span", "small");
+    [dur, pv, allow].forEach((x) => { x.disabled = !edit; });
+    call("GET", "/automation/response").then((d) => {
+      if (!d || d.error) return;
+      dur.value = String(d.duration); pv.checked = d.auto_private; allow.value = d.allowlist;
+    });
+    if (edit) {
+      const save = el("button", "primary btn-sm", tx("au_save")); save.type = "button";
+      save.addEventListener("click", async () => {
+        const r = await call("PUT", "/automation/response", { duration: Number(dur.value), auto_private: pv.checked, allowlist: allow.value });
+        msg.className = r && !r.error ? "small ok-txt" : "small err";
+        msg.textContent = r && !r.error ? "✓ " + tx("au_saved") : (r && r.error) || "";
+      });
+      const row = el("div", "ctl"); row.append(save, msg); card.appendChild(row);
+    }
+    return card;
+  }
+
+  function ruleCard(r, edit) {
+    const card = el("div", "card rule" + (r.enabled ? "" : " off"));
+    const top = el("div", "rule-top");
+    const sw = el("label", "switch");
+    const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = r.enabled; cb.disabled = !edit;
+    cb.setAttribute("aria-label", r.label);
+    sw.appendChild(cb);
+    top.appendChild(sw);
+    top.appendChild(el("b", "", r.label));
+    const sev = el("select");
+    SEV.forEach((s) => { const o = el("option", "", T[lang]["sev_" + s] || s); o.value = s; sev.appendChild(o); });
+    sev.value = r.severity; sev.disabled = !edit;
+    sev.setAttribute("aria-label", "Severity");
+    sev.className = "sev-sel sev-" + r.severity;
+    top.appendChild(sev);
+    card.appendChild(top);
+    card.appendChild(el("p", "muted small", r.about));
+    const inputs = {};
+    const keys = Object.keys(r.params);
+    if (keys.length) {
+      const pg = el("div", "rule-params");
+      keys.forEach((k) => {
+        const f = el("label", "field" + (k === "paths" || k === "response" ? " wide" : ""));
+        f.appendChild(el("span", "", tx("p_" + k)));
+        if (k === "response") {
+          const s = el("select", "resp-sel");
+          [["auto", "r_auto"], ["recommend", "r_rec"], ["none", "r_none"]].forEach(([v, key]) => { const o = el("option", "", tx(key)); o.value = v; s.appendChild(o); });
+          s.value = r.params[k]; s.disabled = !edit;
+          inputs[k] = s;
+          f.appendChild(s);
+          pg.appendChild(f);
+          return;
+        }
+        const i = el("input");
+        if (typeof r.defaults[k] === "number") { i.type = "number"; i.min = 1; }
+        i.value = r.params[k];
+        i.disabled = !edit;
+        inputs[k] = i;
+        f.appendChild(i);
+        pg.appendChild(f);
+      });
+      card.appendChild(pg);
+    }
+    const foot = el("div", "rule-foot");
+    foot.appendChild(el("span", "muted small", r.cases_7d + " " + tx("au_7d")));
+    const msg = el("span", "small");
+    foot.appendChild(msg);
+    if (edit) {
+      const save = el("button", "btn-sec btn-sm hide", tx("au_save"));
+      save.type = "button";
+      const dirty = () => save.classList.remove("hide");
+      [cb, sev].forEach((x) => x.addEventListener("change", dirty));
+      Object.values(inputs).forEach((x) => { x.addEventListener("input", dirty); x.addEventListener("change", dirty); });
+      cb.addEventListener("change", () => card.classList.toggle("off", !cb.checked));
+      sev.addEventListener("change", () => { sev.className = "sev-sel sev-" + sev.value; });
+      save.addEventListener("click", async () => {
+        const params = {};
+        Object.entries(inputs).forEach(([k, i]) => { params[k] = i.type === "number" ? Number(i.value) : i.value; });
+        save.disabled = true;
+        const res = await call("PUT", "/automation/rules/" + r.key, { enabled: cb.checked, severity: sev.value, params });
+        save.disabled = false;
+        if (res && !res.error) { save.classList.add("hide"); msg.className = "small ok-txt"; msg.textContent = "✓ " + tx("au_saved"); }
+        else { msg.className = "small err"; msg.textContent = (res && res.error) || ""; }
+      });
+      foot.appendChild(save);
+    }
+    card.appendChild(foot);
+    return card;
+  }
+
+  document.querySelector('.tabs2 [data-atab="automation"]').addEventListener("click", load);
+  $("lang").addEventListener("click", () => { if (data && !$("au-auto").classList.contains("hide")) render(); });
+  applyLang();
+})();

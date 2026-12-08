@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 import auth
 import ratelimit
+import soc
 import wazuh_client as wazuh
 from db import User, get_db, init_db
 
@@ -70,6 +71,12 @@ def login(
     }
 
 
+@app.post("/token/refresh")
+def token_refresh(user: User = Depends(auth.current_user)):
+    """Swap a still-valid token for a fresh one (the dashboard calls this while the user is active)."""
+    return {"access_token": auth.create_token(user.username), "token_type": "bearer"}
+
+
 @app.get("/me")
 def me(user: User = Depends(auth.current_user)):
     return {
@@ -128,18 +135,26 @@ def assign_agent(
 @app.get("/clients/{name}/alerts")
 def client_alerts(
     name: str = Depends(auth.client_access),
-    limit: int = Query(20, ge=1, le=100),
+    limit: int = Query(20, ge=1, le=500),
     min_level: int = Query(0, ge=0, le=15),
     category: str | None = Query(None, pattern=CATEGORY),
+    status: str = Query("all", pattern=r"^(all|open|ack|fp|escalated)$"),
+    show_suppressed: bool = False,
     user: User = Depends(auth.current_user),
+    db: Session = Depends(get_db),
 ):
     ids = [a["id"] for a in wazuh.client_agents(name)]
     if user.role == "client":
         min_level = max(min_level, CLIENT_MIN_LEVEL)
-    alerts = wazuh.latest_alerts(limit, agent_ids=ids, min_level=min_level, category=category)
+        limit = min(limit, 100)
+    # Over-fetch when filtering, so hidden alerts don't leave the page short.
+    filtering = user.role != "client" and (status != "all" or not show_suppressed)
+    fetch = min(500, limit * 3) if filtering else limit
+    alerts = wazuh.latest_alerts(fetch, agent_ids=ids, min_level=min_level, category=category)
     if user.role == "client":
-        alerts = [wazuh.redact_for_client(a) for a in alerts]
-    return alerts
+        return [wazuh.redact_for_client(a) for a in alerts]
+    soc.decorate(db, name, alerts)
+    return soc.filter_view(alerts, status, show_suppressed)[:limit]
 
 
 # ---- Dashboard (static files) ----
@@ -150,7 +165,7 @@ from fastapi.staticfiles import StaticFiles
 
 CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; "
-    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; "
+    "connect-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; "
     "form-action 'self'; frame-ancestors 'none'"
 )
 
@@ -356,6 +371,11 @@ def respond_callback(
         last_reported=_clean(body.last_reported, 40), is_tor=_tor(body.is_tor),
     ))
     db.commit()
+    soc.save_reputation(
+        db, row.ip, body.score, row.country, body.reports, _clean(body.isp, 120),
+        _clean(body.usage_type, 60), _clean(body.domain, 120), _tor(body.is_tor),
+        _clean(body.last_reported, 40),
+    )
     return {"ok": True}
 
 
@@ -412,3 +432,17 @@ import audit
 
 audit.ensure()
 app.include_router(admin.router)
+
+
+# ---- SOC workflow: triage, suppressions, cases ----
+app.include_router(soc.router)
+
+# ---- Automation: detection rules settings ----
+import detect
+
+app.include_router(detect.router)
+
+# ---- Containment: block IPs via Wazuh active response ----
+import respond
+
+app.include_router(respond.router)

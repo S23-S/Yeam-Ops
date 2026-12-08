@@ -79,12 +79,18 @@ async function login(ev) {
   if (r.status === 429) { $("err").textContent = t("locked"); return; }
   if (!r.ok) { $("err").textContent = t("bad"); return; }
   token = (await r.json()).access_token;
+  saveSession();
   $("p").value = "";
   await start();
 }
 
+function saveSession() {
+  try { sessionStorage.setItem("yeam-token", token); sessionStorage.setItem("yeam-last", String(Date.now())); } catch (e) { /* storage blocked */ }
+}
+
 function logout() {
   token = null;
+  try { sessionStorage.removeItem("yeam-token"); sessionStorage.removeItem("yeam-last"); } catch (e) { /* ignore */ }
   clearInterval(timer);
   $("rows").replaceChildren();
   ["app-view", "out", "client-wrap"].forEach((i) => $(i).classList.add("hide"));
@@ -127,12 +133,16 @@ async function loadAlerts(e) {
   if (r.ok) render(await r.json());
 }
 
+let ovList = [];
 function render(list) {
   const rows = $("rows");
   rows.replaceChildren();
+  ovList = list;
   $("empty").classList.toggle("hide", list.length > 0);
-  list.forEach((a) => {
-    const tr = el("tr");
+  list.forEach((a, idx) => {
+    const tr = el("tr", "click");
+    tr.tabIndex = 0;
+    tr.dataset.idx = idx;
     tr.appendChild(el("td", "t", fixTime(a.time)));
     const lv = el("td");
     lv.appendChild(el("span", "pill " + levelClass(a.level), a.level));
@@ -140,6 +150,7 @@ function render(list) {
     tr.appendChild(el("td", "", a.agent));
     const d = el("td", "", a.description || "");
     if (a.check_result) d.appendChild(el("span", "tag", a.check_result));
+    if (window.YO) YO.decorateCell(d, a);
     tr.appendChild(d);
     tr.appendChild(el("td", "col-who", [a.win_subject_user, a.win_target_user].filter(Boolean).join(" → ")));
     rows.appendChild(tr);
@@ -159,13 +170,13 @@ function donut(s) {
   box.replaceChildren();
   const total = s.critical + s.high + s.medium + s.low;
   const g = svg("svg", { viewBox: "0 0 42 42" }, box);
-  svg("circle", { cx: 21, cy: 21, r: 15.915, fill: "none", stroke: "#f6ebe1", "stroke-width": 5 }, g);
+  svg("circle", { cx: 21, cy: 21, r: 15.915, fill: "none", class: "donut-track", "stroke-width": 4.2 }, g);
   let off = 25;
   if (total > 0) {
     ["critical", "high", "medium", "low"].forEach((k) => {
       const p = (s[k] / total) * 100;
       if (!p) return;
-      svg("circle", { cx: 21, cy: 21, r: 15.915, fill: "none", stroke: COL[k], "stroke-width": 5,
+      svg("circle", { cx: 21, cy: 21, r: 15.915, fill: "none", class: "seg-" + k, "stroke-width": 4.2,
         "stroke-dasharray": p + " " + (100 - p), "stroke-dashoffset": off }, g);
       off -= p;
     });
@@ -185,8 +196,8 @@ async function loadTimeline(e) {
   const w = 240 / list.length;
   list.forEach((x, i) => {
     const h = Math.max(x.n ? 3 : 1.5, (x.n / max) * 80);
-    const fill = i === list.length - 1 ? "#e84a3c" : x.n ? "#f59d6e" : "#f6ebe1";
-    const bar = svg("rect", { x: i * w + 1.5, y: 88 - h, width: w - 3, height: h, rx: 2, fill: fill }, g);
+    const cls = !x.n ? "bar bar-zero" : i === list.length - 1 ? "bar bar-now" : "bar";
+    const bar = svg("rect", { x: i * w + 1.5, y: 88 - h, width: w - 3, height: h, rx: 1.5, class: cls }, g);
     svg("title", {}, bar).textContent =
       new Date(x.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " · " + x.n;
   });

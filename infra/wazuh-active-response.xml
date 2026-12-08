@@ -1,0 +1,49 @@
+<!--
+  Yeam Ops containment: add inside the first <ossec_config> of the Wazuh manager config
+  (wazuh-docker: single-node/config/wazuh_cluster/wazuh_manager.conf), then restart the manager.
+  rules_id 199999 never matches, so Wazuh never fires these by itself; backend/respond.py
+  triggers them through the API as firewall-drop600/3600/86400 (Linux) or netsh600/3600/86400 (Windows).
+  Each block expires after <timeout> seconds; the Wazuh API cannot remove a block early.
+-->
+<active-response>
+  <disabled>no</disabled>
+  <command>firewall-drop</command>
+  <location>local</location>
+  <rules_id>199999</rules_id>
+  <timeout>600</timeout>
+</active-response>
+<active-response>
+  <disabled>no</disabled>
+  <command>firewall-drop</command>
+  <location>local</location>
+  <rules_id>199999</rules_id>
+  <timeout>3600</timeout>
+</active-response>
+<active-response>
+  <disabled>no</disabled>
+  <command>firewall-drop</command>
+  <location>local</location>
+  <rules_id>199999</rules_id>
+  <timeout>86400</timeout>
+</active-response>
+<active-response>
+  <disabled>no</disabled>
+  <command>netsh</command>
+  <location>local</location>
+  <rules_id>199999</rules_id>
+  <timeout>600</timeout>
+</active-response>
+<active-response>
+  <disabled>no</disabled>
+  <command>netsh</command>
+  <location>local</location>
+  <rules_id>199999</rules_id>
+  <timeout>3600</timeout>
+</active-response>
+<active-response>
+  <disabled>no</disabled>
+  <command>netsh</command>
+  <location>local</location>
+  <rules_id>199999</rules_id>
+  <timeout>86400</timeout>
+</active-response>

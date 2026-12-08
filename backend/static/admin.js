@@ -179,10 +179,11 @@
 
   document.querySelectorAll(".tabs2 button").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll(".tabs2 button").forEach((x) => x.classList.toggle("on", x === b));
-    const audit = b.dataset.atab === "audit";
-    $("au-users").classList.toggle("hide", audit);
-    $("au-audit").classList.toggle("hide", !audit);
-    if (audit) loadAudit(); else loadAdmin();
+    const tab = b.dataset.atab;
+    $("au-users").classList.toggle("hide", tab !== "users");
+    $("au-audit").classList.toggle("hide", tab !== "audit");
+    $("au-auto").classList.toggle("hide", tab !== "automation");
+    if (tab === "audit") loadAudit(); else if (tab === "users") loadAdmin();
   }));
   $("nu-go").addEventListener("click", createUser);
   $("nu-role").addEventListener("change", () => {
