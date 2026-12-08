@@ -278,6 +278,10 @@ class Engine:
         for a in alerts:
             g = _groups(a)
             lvl = a.get("level") or 0
+            if (a.get("description") or "").lower().startswith("wazuh agent stopped"):
+                until = kv_get(self.db, f"expected_restart:{a.get('agent_id')}")
+                if until and float(until) > time.time():
+                    continue   # restart caused by a config push from Yeam itself
             agent = a.get("agent") or "?"
             text = " ".join(filter(None, [a.get("description"), a.get("win_message"), a.get("log")]))
             if self.on("critical_alert") and lvl >= self.p("critical_alert", "min_level") and not g & SKIP_GROUPS:

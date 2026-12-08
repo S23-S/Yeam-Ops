@@ -12,6 +12,7 @@
 <script src="pages.js" defer></script>
 <script src="soc.js" defer></script>
 <script src="automation.js" defer></script>
+<script src="insights.js" defer></script>
 <script src="admin.js" defer></script>
 <script src="pending.js" defer></script>
 <script src="wizard.js" defer></script>
@@ -44,6 +45,10 @@
   <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21.5c-4 0-6.8-2.8-6.8-6.5 0-4.5 4.3-6.6 4.8-11.5 3 1.8 4.6 4.6 4.6 7.2 1-.6 1.7-1.7 1.9-2.9 1.5 1.5 2.3 3.6 2.3 6.2 0 4.2-2.8 7.5-6.8 7.5z"/></symbol>
   <symbol id="i-eye-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.7v.2"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8V6.5a3 3 0 016 0V8M12 12v8M3.5 13H7M17 13h3.5M4.5 8.5L7.5 10M19.5 8.5L16.5 10M4.5 18.5L7.5 17M19.5 18.5L16.5 17"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.5h8l4.5 4.5v12a.5.5 0 01-.5.5H6a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5z"/><path d="M14 3.5V8h4.5M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 012-2h4l2 2.2h7a2 2 0 012 2v8.8a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/><path d="M3.5 10.5h17"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol>
@@ -119,6 +124,9 @@
     <a href="#overview" data-page="overview" class="on"><svg class="ic"><use href="#i-grid"/></svg><span data-i="nav_overview"></span></a>
     <a href="#alerts" data-page="alerts"><svg class="ic"><use href="#i-bell"/></svg><span data-i="nav_alerts"></span></a>
     <a href="#cases" data-page="cases" class="staff-only"><svg class="ic"><use href="#i-folder"/></svg><span data-i="nav_cases"></span><b id="nav-cases-n" class="nav-count"></b></a>
+    <a href="#analytics" data-page="analytics" class="staff-only"><svg class="ic"><use href="#i-chart"/></svg><span data-i="nav_analytics"></span></a>
+    <a href="#vulns" data-page="vulns"><svg class="ic"><use href="#i-bug"/></svg><span data-i="nav_vulns"></span></a>
+    <a href="#fim" data-page="fim"><svg class="ic"><use href="#i-file"/></svg><span data-i="nav_fim"></span></a>
     <a href="#machines" data-page="machines"><svg class="ic"><use href="#i-monitor"/></svg><span data-i="nav_machines"></span></a>
     <span class="nav-label admin-label" data-i="nav_manage"></span>
     <a href="#admin" data-page="admin" class="admin-only"><svg class="ic"><use href="#i-users"/></svg><span data-i="nav_admin"></span></a>
@@ -277,6 +285,84 @@
           <tbody id="c-rows"></tbody>
         </table></div>
         <div id="c-empty" class="empty hide"><svg class="ic"><use href="#i-folder"/></svg><span data-i="no_cases"></span></div>
+      </div>
+    </section>
+
+    <!-- Threat analytics -->
+    <section id="page-analytics" class="page">
+      <div class="title-row">
+        <div><h1 data-i="nav_analytics"></h1><p class="muted" data-i="an_sub"></p></div>
+        <div class="ctl"><select id="an-days" aria-label="Period"><option value="7" data-i="d7"></option><option value="30" selected data-i="d30"></option><option value="90" data-i="d90"></option></select>
+          <button id="an-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+      </div>
+      <div class="kpis kpis-5" id="an-kpis"></div>
+      <div class="row2 an-row">
+        <div class="card"><div class="card-head"><h3 data-i="an_daily"></h3><div class="legend-inline" id="an-daily-legend"></div></div><div id="an-daily" class="chart"></div></div>
+        <div class="card"><div class="card-head"><h3 data-i="an_auth"></h3><div class="legend-inline" id="an-auth-legend"></div></div><div id="an-auth" class="chart"></div></div>
+      </div>
+      <div class="card an-block">
+        <div class="card-head"><h3 data-i="an_ips"></h3><span class="muted small" data-i="an_ips_sub"></span></div>
+        <div class="scroll"><table><thead><tr><th data-i="src"></th><th data-i="f_country"></th><th data-i="an_rep"></th><th data-i="nav_alerts"></th><th data-i="an_failed"></th><th data-i="an_last"></th><th data-i="status"></th><th></th></tr></thead><tbody id="an-ips"></tbody></table></div>
+        <div id="an-ips-empty" class="empty hide"><span data-i="an_none"></span></div>
+      </div>
+      <div class="card an-block">
+        <div class="card-head"><h3 data-i="an_mitre"></h3><span class="muted small" data-i="an_mitre_sub"></span></div>
+        <div class="heat-wrap"><div id="an-mitre" class="heat"></div></div>
+      </div>
+      <div class="row3 an-row3">
+        <div class="card"><div class="card-head"><h3 data-i="an_accounts"></h3></div><div id="an-accounts" class="barlist"></div></div>
+        <div class="card"><div class="card-head"><h3 data-i="an_rules"></h3></div><div id="an-rules" class="barlist"></div></div>
+        <div class="card"><div class="card-head"><h3 data-i="an_agents"></h3></div><div id="an-agents" class="barlist"></div></div>
+      </div>
+    </section>
+
+    <!-- Vulnerabilities -->
+    <section id="page-vulns" class="page">
+      <div class="title-row">
+        <div><h1 data-i="nav_vulns"></h1><p class="muted" data-i="vu_sub"></p></div>
+        <button id="vu-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      </div>
+      <div class="kpis kpis-5" id="vu-kpis"></div>
+      <div class="row3 vu-row">
+        <div class="card">
+          <div class="card-head"><h3 data-i="vu_first"></h3><span class="muted small" data-i="vu_first_sub"></span></div>
+          <ol id="vu-top" class="patch-list"></ol>
+        </div>
+        <div class="card"><div class="card-head"><h3 data-i="vu_machines"></h3></div><div id="vu-machines" class="barlist"></div></div>
+      </div>
+      <div class="card an-block">
+        <div class="toolbar">
+          <select id="vu-sev" aria-label="Severity"><option value="" data-i="all_sev"></option><option value="Critical" data-i="sev_critical"></option><option value="High" data-i="sev_high"></option><option value="Medium" data-i="sev_medium"></option><option value="Low" data-i="sev_low"></option><option value="-" data-i="vu_untriaged"></option></select>
+          <select id="vu-agent" aria-label="Machine"></select>
+          <span class="input-wrap grow"><svg class="ic"><use href="#i-search"/></svg><input id="vu-q" type="search" maxlength="60"></span>
+          <span id="vu-filter" class="chip hide"></span>
+          <span id="vu-count" class="muted small"></span>
+        </div>
+        <div class="scroll"><table><thead><tr><th>CVE</th><th data-i="severity"></th><th>CVSS</th><th data-i="vu_pkg"></th><th data-i="vu_ver"></th><th data-i="agent"></th><th data-i="vu_fix"></th><th data-i="vu_pub"></th></tr></thead><tbody id="vu-rows"></tbody></table></div>
+        <div id="vu-empty" class="empty hide"><span data-i="vu_none"></span></div>
+      </div>
+    </section>
+
+    <!-- File integrity -->
+    <section id="page-fim" class="page">
+      <div class="title-row">
+        <div><h1 data-i="nav_fim"></h1><p class="muted" data-i="fi_sub"></p></div>
+        <div class="ctl"><select id="fi-days" aria-label="Period"><option value="1" data-i="d1"></option><option value="7" selected data-i="d7"></option><option value="30" data-i="d30"></option></select>
+          <button id="fi-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+      </div>
+      <div class="kpis" id="fi-kpis"></div>
+      <div id="fi-policy" class="card policy hide"></div>
+      <div class="card an-block">
+        <div class="card-head"><h3 data-i="fi_changes"></h3></div>
+        <div class="scroll"><table><thead><tr><th data-i="time"></th><th data-i="agent"></th><th data-i="fi_path"></th><th data-i="fi_event"></th><th data-i="fi_what"></th><th data-i="fi_user"></th></tr></thead><tbody id="fi-rows"></tbody></table></div>
+        <div id="fi-empty" class="empty hide"><svg class="ic"><use href="#i-file"/></svg><span data-i="fi_none"></span></div>
+      </div>
+      <div class="row2 fi-row">
+        <div class="card"><div class="card-head"><h3 data-i="fi_machines"></h3></div>
+          <div class="scroll"><table><thead><tr><th data-i="agent"></th><th data-i="fi_files"></th><th data-i="fi_scan"></th></tr></thead><tbody id="fi-agents"></tbody></table></div></div>
+        <div class="card staff-only"><div class="card-head"><h3 data-i="fi_lookup"></h3></div>
+          <div class="toolbar"><select id="fi-agent" aria-label="Machine"></select><span class="input-wrap grow"><svg class="ic"><use href="#i-search"/></svg><input id="fi-q" type="search" maxlength="80" placeholder="/etc/ssh, hosts, .exe …"></span></div>
+          <div id="fi-files" class="file-list"></div></div>
       </div>
     </section>
 

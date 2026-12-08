@@ -446,3 +446,8 @@ app.include_router(detect.router)
 import respond
 
 app.include_router(respond.router)
+
+# ---- Tier 2: analytics, vulnerabilities, FIM ----
+import insights
+
+app.include_router(insights.router)
