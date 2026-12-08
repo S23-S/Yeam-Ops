@@ -16,6 +16,8 @@ POLL_SECONDS = 20
 DIGEST_AFTER = 5      # more alerts than this in one check -> a single summary message
 MAX_PER_MINUTE = 10   # hard cap per chat
 API = f"https://api.telegram.org/bot{TOKEN}"
+DIGEST_HOUR = int(os.environ.get("DIGEST_HOUR", "8"))        # local hour for the daily summary
+TZ_OFFSET = float(os.environ.get("TZ_OFFSET_HOURS", "7"))    # Cambodia = UTC+7
 
 bad_codes = defaultdict(deque)  # chat_id -> times of wrong link codes
 sent = defaultdict(deque)       # chat_id -> times of messages sent
@@ -180,6 +182,85 @@ def cycle(db):
         send(chat_id, items)
 
 
+def cycle_with_digest(db):
+    cycle(db)
+    try:
+        daily_digest(db)
+    except Exception as e:
+        print("digest failed:", type(e).__name__, flush=True)
+
+
+# ---------- daily summary ----------
+def _local_now():
+    return dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=TZ_OFFSET)
+
+
+def client_digest(db, client):
+    """A few lines about one client for the last 24 hours."""
+    import time as _t
+    from db import Case, ClientProfile, IpBlock
+    ids = [a["id"] for a in wazuh.client_agents(client)]
+    if not ids:
+        return None
+    s = wazuh.alert_summary(ids, 24)
+    hc = s["critical"] + s["high"]
+    total = sum(s[k] for k in ("critical", "high", "medium", "low"))
+    day_ago = _t.time() - 86400
+    cases = db.query(Case).filter(Case.client == client).all()
+    decision = sum(1 for c in cases if c.status == "new")
+    contained = sum(1 for c in cases if c.status == "contained")
+    new = sum(1 for c in cases if c.created >= day_ago)
+    blocked = len({b.ip for b in db.query(IpBlock).filter(IpBlock.client == client, IpBlock.ts >= day_ago)})
+    agents = wazuh.client_agents(client)
+    online = sum(1 for a in agents if a.get("status") == "active")
+    try:
+        import insights
+        crit = insights.vuln_summary(client)["by_severity"].get("Critical", 0)
+    except Exception:
+        crit = None
+    prof = db.get(ClientProfile, client)
+    icon = "🔴" if decision or s["critical"] else "🟠" if hc or contained else "🟢"
+    lines = [f"{icon} {prof.display_name if prof else client}",
+             f"• Alerts: {total}" + (f" ({hc} high/critical)" if hc else ""),
+             f"• Cases: {decision} need decision, {contained} contained" + (f" · {new} new" if new else ""),
+             f"• Machines: {online}/{len(agents)} online"]
+    if blocked:
+        lines.append(f"• Blocked IPs: {blocked}")
+    if crit:
+        lines.append(f"• Critical vulnerabilities: {crit}")
+    return "\n".join(lines)
+
+
+def digest_for(db, user):
+    groups = [c["name"] for c in wazuh.list_clients() if c["name"] != "default"]
+    mine = groups if user.role == "admin" else [g for g in groups if g in {c.client_name for c in user.clients}]
+    parts = [p for p in (client_digest(db, g) for g in mine) if p]
+    if not parts:
+        return None
+    return (f"☀️ Yeam daily summary · {_local_now().strftime('%a %d %b')} (last 24 h)\n\n" + "\n\n".join(parts) +
+            "\n\nOpen the dashboard for details.")
+
+
+def daily_digest(db, force_user=None):
+    today = _local_now().strftime("%Y-%m-%d")
+    if force_user is None:
+        if _local_now().hour < DIGEST_HOUR or kv_get(db, "digest_date") == today:
+            return
+        kv_set(db, "digest_date", today)
+    for link in db.query(TelegramLink).all():
+        u = db.get(User, link.user_id)
+        if u is None or not u.active or (force_user and u.username != force_user):
+            continue
+        try:
+            text = digest_for(db, u)
+        except Exception as e:
+            print("digest failed:", type(e).__name__, flush=True)
+            continue
+        if text and allowed(link.chat_id):
+            tg("sendMessage", chat_id=link.chat_id, text=text[:3900])
+            print(f"digest sent to {u.username}", flush=True)
+
+
 def send_test(username):
     init_db()
     with SessionLocal() as db:
@@ -199,7 +280,7 @@ def main():
     while True:
         try:
             with SessionLocal() as db:
-                cycle(db)
+                cycle_with_digest(db)
         except Exception as e:
             print("cycle failed:", type(e).__name__, flush=True)
         time.sleep(POLL_SECONDS)
@@ -208,5 +289,9 @@ def main():
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "test":
         send_test(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "digest":   # send the daily summary to one user now
+        init_db()
+        with SessionLocal() as db:
+            daily_digest(db, force_user=sys.argv[2])
     else:
         main()

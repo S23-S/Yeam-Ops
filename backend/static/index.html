@@ -13,6 +13,9 @@
 <script src="soc.js" defer></script>
 <script src="automation.js" defer></script>
 <script src="insights.js" defer></script>
+<script src="account.js" defer></script>
+<script src="reports.js" defer></script>
+<script src="hunt.js" defer></script>
 <script src="admin.js" defer></script>
 <script src="pending.js" defer></script>
 <script src="wizard.js" defer></script>
@@ -49,6 +52,8 @@
   <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8V6.5a3 3 0 016 0V8M12 12v8M3.5 13H7M17 13h3.5M4.5 8.5L7.5 10M19.5 8.5L16.5 10M4.5 18.5L7.5 17M19.5 18.5L16.5 17"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.5h8l4.5 4.5v12a.5.5 0 01-.5.5H6a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5z"/><path d="M14 3.5V8h4.5M9 13l2 2 4-4"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 3.5h12a.5.5 0 01.5.5v16a.5.5 0 01-.5.5H6a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5z"/><path d="M8.5 16v-3M12 16v-6M15.5 16v-4M8.5 7.5h7"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 9V3.5h10V9M7 17.5H5a1.5 1.5 0 01-1.5-1.5v-5A1.5 1.5 0 015 9.5h14a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5h-2"/><rect x="7" y="14" width="10" height="6.5" rx=".5"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 012-2h4l2 2.2h7a2 2 0 012 2v8.8a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/><path d="M3.5 10.5h17"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol>
@@ -109,8 +114,14 @@
         <span class="input-wrap"><svg class="ic"><use href="#i-lock"/></svg><input id="p" type="password" autocomplete="current-password" required>
           <button id="pw-toggle" type="button" class="pw-toggle" aria-label="Show password" aria-pressed="false"><svg class="ic ic-show"><use href="#i-eye"/></svg><svg class="ic ic-hide"><use href="#i-eye-off"/></svg></button></span>
       </label>
+      <label class="field hide" id="mfa-field">
+        <span data-i="mfa_code"></span>
+        <span class="input-wrap"><svg class="ic"><use href="#i-shield"/></svg><input id="mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456"></span>
+        <small class="muted" data-i="mfa_hint"></small>
+      </label>
       <p id="err" class="err" role="alert" aria-live="assertive"></p>
       <button id="login-btn" type="submit" class="primary btn-lg"><span class="spinner" aria-hidden="true"></span><span data-i="go"></span></button>
+      <button id="mfa-back" type="button" class="ghost hide" data-i="mfa_back"></button>
       <p class="login-note muted"><svg class="ic"><use href="#i-lock"/></svg><span data-i="secure_note"></span></p>
     </form>
   </div>
@@ -125,9 +136,11 @@
     <a href="#alerts" data-page="alerts"><svg class="ic"><use href="#i-bell"/></svg><span data-i="nav_alerts"></span></a>
     <a href="#cases" data-page="cases" class="staff-only"><svg class="ic"><use href="#i-folder"/></svg><span data-i="nav_cases"></span><b id="nav-cases-n" class="nav-count"></b></a>
     <a href="#analytics" data-page="analytics" class="staff-only"><svg class="ic"><use href="#i-chart"/></svg><span data-i="nav_analytics"></span></a>
+    <a href="#hunt" data-page="hunt" class="staff-only"><svg class="ic"><use href="#i-search"/></svg><span data-i="nav_hunt"></span></a>
     <a href="#vulns" data-page="vulns"><svg class="ic"><use href="#i-bug"/></svg><span data-i="nav_vulns"></span></a>
     <a href="#fim" data-page="fim"><svg class="ic"><use href="#i-file"/></svg><span data-i="nav_fim"></span></a>
     <a href="#machines" data-page="machines"><svg class="ic"><use href="#i-monitor"/></svg><span data-i="nav_machines"></span></a>
+    <a href="#report" data-page="report"><svg class="ic"><use href="#i-report"/></svg><span data-i="nav_report"></span></a>
     <span class="nav-label admin-label" data-i="nav_manage"></span>
     <a href="#admin" data-page="admin" class="admin-only"><svg class="ic"><use href="#i-users"/></svg><span data-i="nav_admin"></span></a>
     <div class="nav-foot">
@@ -139,9 +152,10 @@
     <header class="topbar">
       <label id="client-wrap" class="client-sel hide"><span class="muted" data-i="client"></span><select id="client"></select></label>
       <span class="live"><i></i><span id="status" class="muted"></span></span>
+      <button id="mfa-nudge" type="button" class="nudge hide"><svg class="ic"><use href="#i-shield"/></svg><span data-i="mfa_nudge"></span></button>
       <div class="user-box">
-        <span class="avatar"><svg class="ic"><use href="#i-user"/></svg></span>
-        <span id="who"></span>
+        <button id="acct" type="button" class="acct-btn" title="My account"><span class="avatar"><svg class="ic"><use href="#i-user"/></svg></span>
+        <span id="who"></span></button>
         <button id="out" type="button" class="icon-btn hide" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg><span class="sr" data-i="logout"></span></button>
       </div>
     </header>
@@ -316,6 +330,26 @@
       </div>
     </section>
 
+    <!-- Threat hunting -->
+    <section id="page-hunt" class="page">
+      <div class="title-row"><div><h1 data-i="nav_hunt"></h1><p class="muted" data-i="hu_sub"></p></div></div>
+      <form id="hu-form" class="card hunt-bar" autocomplete="off">
+        <span class="input-wrap grow"><svg class="ic"><use href="#i-search"/></svg><input id="hu-q" maxlength="120" required minlength="2"></span>
+        <select id="hu-field" aria-label="Field"><option value="any" data-i="hu_any"></option><option value="ip">IP</option><option value="user" data-i="hu_user"></option><option value="file" data-i="hu_file"></option><option value="hash">Hash</option><option value="rule" data-i="hu_rule"></option><option value="text" data-i="hu_text"></option></select>
+        <select id="hu-days" aria-label="Period"><option value="1" data-i="d1"></option><option value="7" selected data-i="d7"></option><option value="30" data-i="d30"></option><option value="90" data-i="d90"></option></select>
+        <button type="submit" class="primary"><svg class="ic"><use href="#i-search"/></svg><span data-i="hu_go"></span></button>
+        <div class="hu-examples" id="hu-ex"></div>
+      </form>
+      <div id="hu-results" class="hide">
+        <div class="card an-block">
+          <div class="card-head"><h3 id="hu-count"></h3><div class="ctl"><span id="hu-filters" class="tags"></span><button id="hu-case" type="button" class="btn-sec"><svg class="ic"><use href="#i-folder"/></svg><span data-i="act_case"></span></button></div></div>
+          <div class="hu-facets" id="hu-facets"></div>
+          <div class="scroll"><table><thead><tr><th data-i="time"></th><th data-i="level"></th><th data-i="agent"></th><th data-i="desc"></th><th data-i="hu_match"></th></tr></thead><tbody id="hu-rows"></tbody></table></div>
+          <div id="hu-empty" class="empty hide"><svg class="ic"><use href="#i-search"/></svg><span data-i="hu_none"></span></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Vulnerabilities -->
     <section id="page-vulns" class="page">
       <div class="title-row">
@@ -364,6 +398,16 @@
           <div class="toolbar"><select id="fi-agent" aria-label="Machine"></select><span class="input-wrap grow"><svg class="ic"><use href="#i-search"/></svg><input id="fi-q" type="search" maxlength="80" placeholder="/etc/ssh, hosts, .exe …"></span></div>
           <div id="fi-files" class="file-list"></div></div>
       </div>
+    </section>
+
+    <!-- Security report -->
+    <section id="page-report" class="page">
+      <div class="title-row report-tools">
+        <div><h1 data-i="nav_report"></h1><p class="muted" data-i="rp_sub"></p></div>
+        <div class="ctl"><select id="rp-days" aria-label="Period"><option value="7" selected data-i="d7"></option><option value="30" data-i="d30"></option><option value="90" data-i="d90"></option></select>
+          <button id="rp-print" type="button" class="primary"><svg class="ic"><use href="#i-print"/></svg><span data-i="rp_print"></span></button></div>
+      </div>
+      <article id="rp-doc" class="report"></article>
     </section>
 
     <!-- Machines -->
@@ -446,7 +490,7 @@
           <div class="card">
             <div class="card-head"><h3 data-i="t_users"></h3></div>
             <div class="scroll"><table>
-              <thead><tr><th data-i="user"></th><th data-i="role"></th><th data-i="status"></th><th data-i="th_clients"></th><th>Telegram</th></tr></thead>
+              <thead><tr><th data-i="user"></th><th data-i="role"></th><th data-i="status"></th><th data-i="th_clients"></th><th>Telegram</th><th>2FA</th></tr></thead>
               <tbody id="au-rows"></tbody>
             </table></div>
           </div>

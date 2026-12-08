@@ -64,6 +64,9 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     ratelimit.clear(ukey)
+    if user.totp_enabled:
+        # Password was right; the second factor is still needed (see security.py /login/mfa).
+        return {"mfa_required": True, "mfa_token": auth.create_token(user.username, "mfa", 5)}
     return {
         "access_token": auth.create_token(user.username),
         "token_type": "bearer",
@@ -83,6 +86,7 @@ def me(user: User = Depends(auth.current_user)):
         "username": user.username,
         "role": user.role,
         "clients": sorted(auth.allowed_clients(user)),
+        "mfa": bool(user.totp_enabled),
     }
 
 
@@ -451,3 +455,13 @@ app.include_router(respond.router)
 import insights
 
 app.include_router(insights.router)
+
+# ---- Two-factor login ----
+import security
+
+app.include_router(security.router)
+
+# ---- Client security reports ----
+import reports
+
+app.include_router(reports.router)

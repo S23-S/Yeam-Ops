@@ -28,6 +28,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_pending: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     clients: Mapped[list["UserClient"]] = relationship(
         cascade="all, delete-orphan"
     )
@@ -258,6 +261,11 @@ def migrate():
             if have and col not in have:
                 c.execute(text(f"ALTER TABLE cases ADD COLUMN {col} {ddl}"))
         c.execute(text("CREATE INDEX IF NOT EXISTS ix_cases_group_key ON cases (group_key)"))
+        have = {r[1] for r in c.execute(text("PRAGMA table_info(users)"))}
+        for col, ddl in (("totp_secret", "VARCHAR(64)"), ("totp_pending", "VARCHAR(64)"),
+                         ("totp_enabled", "BOOLEAN NOT NULL DEFAULT 0")):
+            if have and col not in have:
+                c.execute(text(f"ALTER TABLE users ADD COLUMN {col} {ddl}"))
 
 
 if "_init_db_base" not in globals():

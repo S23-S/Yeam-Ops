@@ -528,6 +528,8 @@
     });
   }
 
+  window.YOcharts = { dailyChart, legend };   // reused by the security report
+
   // ---------- wiring ----------
   window.addEventListener("yo:page", (ev) => {
     if (ev.detail === "analytics") { if (!staff()) { location.hash = "#overview"; return; } loadAnalytics(); }

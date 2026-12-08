@@ -71,6 +71,7 @@
       tr.appendChild(st);
       tr.appendChild(el("td", "", u.role === "admin" ? "all" : u.clients.join(", ")));
       tr.appendChild(el("td", "", u.telegram ? "linked" : "—"));
+      tr.appendChild(el("td", u.mfa ? "ok-txt" : "muted", u.mfa ? "✓ on" : "off"));
       tr.addEventListener("click", () => openUser(u));
       tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") openUser(u); });
       body.appendChild(tr);
@@ -102,7 +103,7 @@
     const facts = el("dl", "facts");
     [["Status", u.active ? "Active" : "Disabled"],
      ["Clients", u.role === "admin" ? "all" : (u.clients.join(", ") || "none")],
-     ["Telegram", u.telegram ? "linked" : "not linked"]].forEach((p) => {
+     ["Telegram", u.telegram ? "linked" : "not linked"], ["Two-factor login", u.mfa ? "on" : "off"]].forEach((p) => {
       facts.appendChild(el("dt", "", p[0]));
       facts.appendChild(el("dd", "", p[1]));
     });
@@ -125,6 +126,13 @@
       const d = await act("POST", enc + "/reset-password");
       if (d && d.password) showSecret(out, "New password (shown once):", d.password);
     });
+    if (u.mfa) {
+      btn("Reset 2FA (lost phone)", async () => {
+        if (!confirm("Turn off two-factor login for " + u.username + "? They can set it up again after signing in.")) return;
+        const d = await act("POST", enc + "/reset-2fa");
+        if (d) { await loadAdmin(); openUser({ ...u, mfa: false }); }
+      });
+    }
     if (u.active) {
       btn("Telegram code", async () => {
         const d = await act("POST", enc + "/telegram-code");

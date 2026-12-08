@@ -541,3 +541,80 @@ def put_fim_baseline(body: FimBaseline, user: User = Depends(auth.admin_only), d
     audit.record(db, user.username, "fim.baseline", "all clients",
                  ("ON " if body.enabled else "OFF ") + ", ".join(f"{g}={r[:12]}" for g, r in results.items())[:280])
     return {**fim_status(db), "results": results}
+
+
+# =====================================================================
+# Threat hunting (admins and analysts)
+# =====================================================================
+HUNT_FIELDS = {
+    "ip": ["data.srcip", "data.dstip", "data.win.eventdata.ipAddress", "agent.ip"],
+    "user": ["data.srcuser", "data.dstuser", "data.win.eventdata.targetUserName", "data.win.eventdata.subjectUserName"],
+    "file": ["syscheck.path", "data.win.eventdata.image", "data.win.eventdata.targetFilename"],
+    "hash": ["syscheck.md5_after", "syscheck.sha1_after", "syscheck.sha256_after", "syscheck.md5_before",
+             "syscheck.sha256_before", "data.win.eventdata.hashes"],
+    "rule": ["rule.id", "rule.mitre.id"],
+    "text": ["rule.description", "agent.name"],
+}
+
+
+def _wild(v):
+    bs = chr(92)   # backslash
+    return v.replace(bs, bs + bs).replace("*", bs + "*").replace("?", bs + "?")
+
+
+@router.get("/clients/{name}/hunt")
+def hunt(name: str = Depends(auth.client_access), q: str = Query(..., min_length=2, max_length=120),
+         field: str = Query("any", pattern=r"^(any|ip|user|file|hash|rule|text)$"),
+         days: int = Query(7, ge=1, le=90), agent: str | None = Query(None, max_length=64),
+         rule_id: str | None = Query(None, pattern=r"^[0-9]{1,12}$"),
+         user: User = Depends(soc.analyst)):
+    ids = _ids(name)
+    if not ids:
+        return {"total": 0, "items": [], "facets": {}}
+    q = q.strip()
+    groups = list(HUNT_FIELDS) if field == "any" else [field]
+    should = []
+    for g in groups:
+        for f in HUNT_FIELDS[g]:
+            if g in ("rule",):
+                should.append({"term": {f: q}})
+            else:
+                should.append({"wildcard": {f: {"value": f"*{_wild(q)}*", "case_insensitive": True}}})
+    if field == "any":
+        should.append({"match_phrase": {"full_log": q}})
+        should.append({"match_phrase": {"data.win.system.message": q}})
+    flt = [{"terms": {"agent.id": ids}}, {"range": {"@timestamp": {"gte": f"now-{days}d"}}},
+           {"bool": {"should": should, "minimum_should_match": 1}}]
+    if agent:
+        flt.append({"term": {"agent.name": agent}})
+    if rule_id:
+        flt.append({"term": {"rule.id": rule_id}})
+    body = {"size": 200, "track_total_hits": True, "sort": [{"timestamp": "desc"}],
+            "_source": wazuh.ALERT_FIELDS + ["syscheck.path", "syscheck.event", "data.dstuser", "data.srcuser"],
+            "query": {"bool": {"filter": flt}},
+            "aggs": {"agents": {"terms": {"field": "agent.name", "size": 10}},
+                     "rules": {"terms": {"field": "rule.id", "size": 10},
+                               "aggs": {"d": {"terms": {"field": "rule.description", "size": 1}}}},
+                     "days": {"date_histogram": {"field": "@timestamp", "calendar_interval": "day", "min_doc_count": 1}}}}
+    try:
+        res = _search("wazuh-alerts-*", body)
+    except requests.HTTPError as e:
+        raise HTTPException(status_code=400, detail="Search failed: " + (e.response.text[:120] if e.response is not None else ""))
+    items = []
+    for h in res["hits"]["hits"]:
+        s = h["_source"]
+        a = wazuh._slim(s)
+        sc = s.get("syscheck") or {}
+        a["fim_path"], a["fim_event"] = sc.get("path"), sc.get("event")
+        d = s.get("data") or {}
+        a["users"] = [x for x in (d.get("srcuser"), d.get("dstuser"), a.get("win_target_user"), a.get("win_subject_user")) if x]
+        items.append(a)
+    ag = res["aggregations"]
+    return {
+        "total": res["hits"]["total"]["value"], "items": items,
+        "facets": {
+            "agents": [{"key": b["key"], "n": b["doc_count"]} for b in _buckets(ag, "agents")],
+            "rules": [{"key": b["key"], "n": b["doc_count"], "label": (_buckets(b, "d") or [{"key": ""}])[0]["key"]} for b in _buckets(ag, "rules")],
+            "days": [{"t": b["key"], "n": b["doc_count"]} for b in _buckets(ag, "days")],
+        },
+    }

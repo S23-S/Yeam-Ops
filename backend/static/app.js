@@ -71,14 +71,48 @@ async function api(path, opts) {
   return r;
 }
 
+let mfaToken = null;
+function mfaStep(on) {
+  mfaToken = on ? mfaToken : null;
+  $("u").closest(".field").classList.toggle("hide", on);
+  $("p").closest(".field").classList.toggle("hide", on);
+  $("mfa-field").classList.toggle("hide", !on);
+  $("mfa-back").classList.toggle("hide", !on);
+  $("mfa").value = "";
+  const btn = $("login-btn"), label = btn.querySelector("[data-i]");
+  btn.classList.remove("busy");
+  btn.disabled = false;
+  label.dataset.i = on ? "mfa_verify" : "go";
+  label.textContent = t(label.dataset.i);
+  if (on) setTimeout(() => $("mfa").focus(), 0);
+}
+
 async function login(ev) {
   ev.preventDefault();
   $("err").textContent = "";
+  if (mfaToken) {
+    const r = await fetch("/login/mfa", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mfa_token: mfaToken, code: $("mfa").value.replace(/\s/g, "") }) });
+    if (r.status === 429) { $("err").textContent = t("locked"); return; }
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      if (String(d.detail || "").startsWith("Sign-in expired")) { mfaStep(false); $("err").textContent = t("mfa_expired"); return; }
+      $("err").textContent = t("mfa_bad"); $("mfa").select(); return;   // error text also clears the busy state
+    }
+    token = (await r.json()).access_token;
+    mfaStep(false);
+    saveSession();
+    $("p").value = "";
+    await start();
+    return;
+  }
   const body = new URLSearchParams({ username: $("u").value.trim(), password: $("p").value });
   const r = await fetch("/login", { method: "POST", body });
   if (r.status === 429) { $("err").textContent = t("locked"); return; }
   if (!r.ok) { $("err").textContent = t("bad"); return; }
-  token = (await r.json()).access_token;
+  const d = await r.json();
+  if (d.mfa_required) { mfaToken = d.mfa_token; mfaStep(true); $("p").value = ""; return; }
+  token = d.access_token;
   saveSession();
   $("p").value = "";
   await start();

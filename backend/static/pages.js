@@ -20,7 +20,7 @@
   });
   const tx = (k) => T[lang][k] || T.en[k] || k;
 
-  const PAGES = ["overview", "alerts", "cases", "analytics", "vulns", "fim", "machines", "admin"];
+  const PAGES = ["overview", "alerts", "cases", "analytics", "hunt", "vulns", "fim", "machines", "report", "admin"];
   let current = "overview";
 
   function route() {
@@ -82,7 +82,15 @@
       nm.appendChild(el("span", "dot " + (m.status === "active" ? "up" : "down")));
       nm.appendChild(document.createTextNode(m.name));
       tr.appendChild(nm);
-      tr.appendChild(el("td", "", T[lang]["st_" + m.status] || m.status));
+      const stc = el("td", "", T[lang]["st_" + m.status] || m.status);
+      if (m.status !== "active" && m.last_seen) {
+        const ms = Date.now() - Date.parse(String(m.last_seen).replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+        if (ms > 0) {
+          const h = ms / 3600000;
+          stc.appendChild(el("small", "sub off-for", (T[lang].off_for || "for") + " " + (h < 1 ? Math.round(ms / 60000) + "m" : h < 48 ? h.toFixed(1) + "h" : Math.round(h / 24) + "d")));
+        }
+      }
+      tr.appendChild(stc);
       tr.appendChild(el("td", "", m.os || ""));
       const al = el("td");
       const c = m.alerts || {};

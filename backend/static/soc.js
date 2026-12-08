@@ -816,7 +816,7 @@
     if (staff()) loadOpenCases();
   }
 
-  window.YO = { openAlert, openCase, decorateCell };
+  window.YO = { openAlert, openCase, decorateCell, caseForm };
 
   window.addEventListener("yo:page", (ev) => {
     if (ev.detail === "alerts") loadAlerts();

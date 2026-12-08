@@ -34,6 +34,7 @@ def _view(u, db):
         "active": u.active,
         "clients": sorted(c.client_name for c in u.clients),
         "telegram": db.get(TelegramLink, u.id) is not None,
+        "mfa": bool(u.totp_enabled),
     }
 
 

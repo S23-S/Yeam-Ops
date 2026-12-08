@@ -49,9 +49,9 @@ def authenticate(db, username, password):
     return user
 
 
-def create_token(username):
-    exp = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=TOKEN_MINUTES)
-    return jwt.encode({"sub": username, "exp": exp}, secret(), algorithm=ALGORITHM)
+def create_token(username, typ="access", minutes=TOKEN_MINUTES):
+    exp = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=minutes)
+    return jwt.encode({"sub": username, "exp": exp, "typ": typ}, secret(), algorithm=ALGORITHM)
 
 
 def current_user(token: str = Depends(oauth2), db: Session = Depends(get_db)):
@@ -63,6 +63,8 @@ def current_user(token: str = Depends(oauth2), db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(token, secret(), algorithms=[ALGORITHM])
     except jwt.PyJWTError:
+        raise bad
+    if payload.get("typ", "access") != "access":   # a half-login (2FA pending) token opens nothing
         raise bad
     # Re-check the database on every request, so disabling a user takes effect immediately.
     user = db.query(User).filter(User.username == payload.get("sub")).first()
