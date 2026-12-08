@@ -61,7 +61,8 @@ RULES = {
         "params": {"paths": "/etc/passwd, /etc/shadow, /etc/group, /etc/sudoers, /etc/sudoers.d, /etc/ssh, /root/.ssh, "
                             "/etc/cron.d, /etc/crontab, /var/spool/cron, /etc/systemd/system, "
                             "C:\\Windows\\System32\\drivers\\etc\\hosts, C:\\Windows\\System32\\Tasks, "
-                            "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup", "response": "none"},
+                            "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup",
+                   "ignore_modified": "C:\\Windows\\System32\\Tasks\\Microsoft", "response": "none"},
     },
     "agent_offline": {
         "label": "Machine offline", "severity": "medium",
@@ -306,7 +307,11 @@ class Engine:
             if self.on("fim_critical") and a.get("fim_path"):
                 watch = [x.strip().lower() for x in str(self.p("fim_critical", "paths")).split(",") if x.strip()]
                 path = a["fim_path"].lower()
-                if any(path == w or path.startswith(w.rstrip("\\/") + "/") or path.startswith(w.rstrip("\\/") + "\\") for w in watch):
+                quiet = [x.strip().lower().rstrip("\\/") for x in str(self.p("fim_critical", "ignore_modified")).split(",") if x.strip()]
+                if a.get("fim_event") == "modified" and any(
+                        path == q or path.startswith(q + "\\") or path.startswith(q + "/") for q in quiet):
+                    pass   # e.g. Windows rewriting its own built-in scheduled tasks; new/deleted files still alert
+                elif any(path == w or path.startswith(w.rstrip("\\/") + "/") or path.startswith(w.rstrip("\\/") + "\\") for w in watch):
                     add("fim_critical", a, f"{a.get('agent_id')}|{path}",
                         f"Critical file changed on {agent}: {a['fim_path']}",
                         f"{a['fim_path']} was {a.get('fim_event') or 'changed'} on {agent}.")

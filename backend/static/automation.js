@@ -15,7 +15,7 @@
     au_rules: "Detection rules", au_7d: "cases in 7 days", au_saved: "Saved", au_readonly: "Only admins can change these settings.",
     p_min_level: "Minimum level", p_failures: "Failed logins", p_window_minutes: "Within (minutes)",
     p_min_score: "Minimum AbuseIPDB score", p_paths: "Watched files (comma separated)", p_minutes: "Offline for (minutes)",
-    p_response: "Response", r_auto: "🛡 Auto-block the source IP", r_rec: "⚖️ Recommend block (analyst decides)", r_none: "Case only (analyst decides)",
+    p_ignore_modified: "Ignore modifications under (new/deleted files still alert)", p_response: "Response", r_auto: "🛡 Auto-block the source IP", r_rec: "⚖️ Recommend block (analyst decides)", r_none: "Case only (analyst decides)",
     rs_title: "Response & containment", rs_dur: "Block duration",
     rs_about: "Blocks use Wazuh active response (Linux firewall-drop, Windows netsh) on the attacked machine and expire on their own.",
     rs_private: "Allow automatic blocks of private / internal IPs", rs_allow: "Never block (IPs or networks, comma separated)",
@@ -39,7 +39,7 @@
     au_rules: "ច្បាប់រកឃើញ", au_7d: "ករណីក្នុង ៧ ថ្ងៃ", au_saved: "បានរក្សាទុក", au_readonly: "មានតែអ្នកគ្រប់គ្រងទេដែលអាចផ្លាស់ប្តូរ។",
     p_min_level: "កម្រិតអប្បបរមា", p_failures: "ការចូលបរាជ័យ", p_window_minutes: "ក្នុងរយៈពេល (នាទី)",
     p_min_score: "ពិន្ទុ AbuseIPDB អប្បបរមា", p_paths: "ឯកសារដែលតាមដាន", p_minutes: "ដាច់ក្នុងរយៈពេល (នាទី)",
-    p_response: "ការឆ្លើយតប", r_auto: "🛡 បិទ IP ប្រភពដោយស្វ័យប្រវត្តិ", r_rec: "⚖️ ណែនាំឱ្យបិទ (អ្នកវិភាគសម្រេច)", r_none: "តែករណី (អ្នកវិភាគសម្រេច)",
+    p_ignore_modified: "មិនអើពើការកែប្រែក្រោម", p_response: "ការឆ្លើយតប", r_auto: "🛡 បិទ IP ប្រភពដោយស្វ័យប្រវត្តិ", r_rec: "⚖️ ណែនាំឱ្យបិទ (អ្នកវិភាគសម្រេច)", r_none: "តែករណី (អ្នកវិភាគសម្រេច)",
     rs_title: "ការឆ្លើយតប និងការទប់ស្កាត់", rs_dur: "រយៈពេលបិទ",
     rs_about: "ការបិទប្រើ Wazuh active response លើម៉ាស៊ីនដែលរងការវាយប្រហារ ហើយផុតកំណត់ដោយខ្លួនឯង។",
     rs_private: "អនុញ្ញាតឱ្យបិទ IP ឯកជនដោយស្វ័យប្រវត្តិ", rs_allow: "កុំបិទ (IP ឬបណ្តាញ)",
@@ -254,7 +254,7 @@
     if (keys.length) {
       const pg = el("div", "rule-params");
       keys.forEach((k) => {
-        const f = el("label", "field" + (k === "paths" || k === "response" ? " wide" : ""));
+        const f = el("label", "field" + (k === "paths" || k === "response" || k === "ignore_modified" ? " wide" : ""));
         f.appendChild(el("span", "", tx("p_" + k)));
         if (k === "response") {
           const s = el("select", "resp-sel");
