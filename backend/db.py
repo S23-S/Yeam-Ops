@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from sqlalchemy import Boolean, ForeignKey, String, create_engine
@@ -9,7 +10,7 @@ from sqlalchemy.orm import (
     sessionmaker,
 )
 
-DB_PATH = Path(__file__).parent / "yeam.db"
+DB_PATH = Path(os.environ.get("YEAM_DB") or Path(__file__).parent / "yeam.db")   # tests point this elsewhere
 engine = create_engine(
     f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False}
 )
