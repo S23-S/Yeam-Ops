@@ -300,9 +300,10 @@ class Engine:
                 soc._event(db, open_case, ACTOR, "correlate", f"Correlated: {RULES[rule]['label']}. {reason}")
                 if SEV_RANK.get(sev, 0) > SEV_RANK.get(open_case.severity, 0):
                     soc._event(db, open_case, ACTOR, "severity", f"Severity {open_case.severity} → {sev} (escalated by {RULES[rule]['label']})")
-                    open_case.severity = sev
-                    notify(db, open_case.client, f"⬆️ Yeam {soc.case_ref(open_case.id)} escalated to {sev.upper()}\n"
-                                                 f"{open_case.title}\n{RULES[rule]['label']}: {reason}", open_case.assignee)
+                    old_sev, open_case.severity = open_case.severity, sev
+                    import tgmsg
+                    notify(db, open_case.client, tgmsg.escalated(db, open_case, old_sev, RULES[rule]["label"], reason),
+                           open_case.assignee)
                 db.commit()
                 apply_response(db, open_case, rule, self.cfg)
             elif n:
@@ -546,21 +547,19 @@ def playbook(db, case, cfg=None):
     """SOAR steps for a new automatic case: assign, contain/recommend, notify, hand to Shuffle."""
     who = auto_assign(db, case)
     apply_response(db, case, case.rule_key, cfg or settings(db))
-    state = ("🛡 Auto-contained: " + (case.action_detail or "")) if case.action_state == "done" else \
-            ("⚖️ Needs decision: " + (case.action_detail or "")) if case.action_state == "recommended" else \
-            ("⚖️ Needs analyst decision." + (f" ({case.action_detail})" if case.action_detail else ""))
-    msg = (f"🚨 Yeam {soc.case_ref(case.id)} · {case.severity.upper()}\n{case.title}\nClient: {case.client}\n"
-           f"{case.reason or ''}\n{state}\n" + (f"Assigned to {who}." if who else "Unassigned: please pick it up."))
-    notify(db, case.client, msg, who)
+    import soar
+    import tgmsg
+    msg = tgmsg.new_case(db, case, who)
+    notify(db, case.client, msg, who,
+           buttons=soar.decision_buttons(case) if case.action_state == "recommended" else None)
     hook = os.environ.get("SHUFFLE_CASE_WEBHOOK")
-    if hook:
+    payload = soar.case_payload(db, case, who) if hook else None
+    ind = (payload or {}).get("indicators") or {}
+    if hook and (ind.get("ips") or ind.get("domains") or ind.get("hashes")):   # nothing to look up otherwise
         import shuffle_client
         try:
-            shuffle_client.trigger("SHUFFLE_CASE_WEBHOOK", {
-                "case_id": case.id, "ref": soc.case_ref(case.id), "client": case.client, "title": case.title,
-                "severity": case.severity, "rule": case.rule_key, "source_ip": case.source_ip,
-                "assignee": who, "reason": case.reason})
-            soc._event(db, case, ACTOR, "note", "Sent to Shuffle playbook.")
+            shuffle_client.trigger("SHUFFLE_CASE_WEBHOOK", payload)
+            soc._event(db, case, ACTOR, "note", "Sent to the Shuffle enrichment workflow.")
             db.commit()
         except shuffle_client.ShuffleError as e:
             print("case webhook failed:", e, flush=True)
@@ -589,7 +588,7 @@ def auto_assign(db, case):
     return who
 
 
-def notify(db, client, text, assignee=None):
+def notify(db, client, text, assignee=None, buttons=None):
     if not os.environ.get("TELEGRAM_BOT_TOKEN"):
         return
     try:
@@ -604,7 +603,8 @@ def notify(db, client, text, assignee=None):
             chats = notifier.recipients(db, {client})
         for chat_id in chats:
             if notifier.allowed(chat_id):
-                notifier.tg("sendMessage", chat_id=chat_id, text=text[:3500])
+                extra = {"reply_markup": buttons} if buttons else {}
+                notifier.say(chat_id, text, **extra)
     except Exception as e:
         print("telegram failed:", type(e).__name__, flush=True)
 

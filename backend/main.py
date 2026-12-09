@@ -491,3 +491,11 @@ import playbooks  # noqa: E402
 app.include_router(entity.router)
 app.include_router(playbooks.router)
 app.include_router(intel.router)
+
+import soar  # noqa: E402
+
+app.include_router(soar.router)
+
+import report_delivery  # noqa: E402
+
+app.include_router(report_delivery.router)

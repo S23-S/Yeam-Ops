@@ -163,6 +163,7 @@
     root.appendChild(responseCard(edit));
     root.appendChild(fimCard(edit));
     root.appendChild(intelCard(edit));
+    if (edit) root.appendChild(reportsCard());
     root.appendChild(mfaCard(edit));
     root.appendChild(retentionCard(edit));
 
@@ -244,6 +245,48 @@
       });
       const row = el("div", "ctl"); row.append(b, msg); card.appendChild(row);
     }
+    return card;
+  }
+
+  // Scheduled PDF reports on Telegram (admin only).
+  function reportsCard() {
+    const L = (en, km) => (lang === "km" ? km : en);
+    const card = el("div", "card");
+    card.appendChild(el("div", "card-head")).appendChild(el("h3", "", L("Scheduled reports", "របាយការណ៍តាមកាលវិភាគ")));
+    card.appendChild(el("p", "muted small", L(
+      "PDF security reports sent on Telegram. Admins get an overview of all clients plus every client's report; analysts get their clients; client users get only their own organisation (client-safe version).",
+      "របាយការណ៍ PDF ផ្ញើតាម Telegram។ អ្នកគ្រប់គ្រងទទួលបានទិដ្ឋភាពទូទៅ និងរបាយការណ៍អតិថិជនទាំងអស់ អ្នកវិភាគទទួលបានអតិថិជនរបស់ខ្លួន អ្នកប្រើប្រាស់អតិថិជនទទួលបានតែស្ថាប័នរបស់ខ្លួន។")));
+    const body = el("div", "stack"); card.appendChild(body);
+    const render = (d) => {
+      body.replaceChildren();
+      const row = el("div", "ctl");
+      const mk = (on, text) => { const sw = el("label", "switch"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = on; sw.append(cb, el("span", "", text)); row.appendChild(sw); return cb; };
+      const wk = mk(d.weekly, L("Weekly (Monday " + d.hour + ":00)", "ប្រចាំសប្តាហ៍ (ថ្ងៃច័ន្ទ " + d.hour + ":00)"));
+      const mo = mk(d.monthly, L("Monthly (1st, " + d.hour + ":00)", "ប្រចាំខែ (ថ្ងៃទី១ " + d.hour + ":00)"));
+      const msg = el("span", "small");
+      const save = el("button", "primary btn-sm", tx("au_save")); save.type = "button";
+      save.addEventListener("click", async () => {
+        save.disabled = true;
+        const r = await call("PUT", "/automation/reports", { weekly: wk.checked, monthly: mo.checked });
+        save.disabled = false;
+        if (r && !r.error) { render(r); return; }
+        msg.className = "small err"; msg.textContent = (r && r.error) || "";
+      });
+      const test = el("button", "btn-sec btn-sm", L("Send me a test now", "ផ្ញើសាកល្បងមកខ្ញុំ")); test.type = "button";
+      test.addEventListener("click", async () => {
+        test.disabled = true; msg.className = "muted small"; msg.textContent = L("Preparing PDFs…", "កំពុងរៀបចំ PDF…");
+        const r = await call("POST", "/automation/reports/send-now?period=weekly&target=me");
+        test.disabled = false;
+        if (!r || r.error) { msg.className = "small err"; msg.textContent = (r && r.error) || ""; return; }
+        msg.className = "small ok-txt"; msg.textContent = "✓ " + r.sent + " PDF(s) " + L("sent to your Telegram", "បានផ្ញើទៅ Telegram");
+      });
+      row.append(save, test, msg);
+      body.appendChild(row);
+      const who = d.recipients.length ? d.recipients.map((r) => r.user + " (" + r.role + ")").join(", ") : L("nobody has linked Telegram yet", "មិនទាន់មាននរណាភ្ជាប់ Telegram");
+      body.appendChild(el("p", "muted small", L("Recipients (linked Telegram): ", "អ្នកទទួល (បានភ្ជាប់ Telegram)៖ ") + who +
+        L(" · Anyone can also type /report to the bot.", " · អាចវាយ /report ទៅ bot ផងដែរ។")));
+    };
+    call("GET", "/automation/reports").then((d) => { if (d && !d.error) render(d); });
     return card;
   }
 

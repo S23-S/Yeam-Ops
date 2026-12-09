@@ -185,7 +185,7 @@ def alerts_since(ts, min_level, n=50):
     body = {
         "size": n,
         "sort": [{"@timestamp": {"order": "asc"}}],
-        "_source": ["@timestamp", "agent.id", "agent.name", "rule.level", "rule.description"],
+        "_source": ["@timestamp", "agent.id", "agent.name", "rule.level", "rule.description", "rule.id", "data.srcip"],
         "query": {"bool": {
             "filter": [
                 {"range": {"@timestamp": {"gt": ts}}},
@@ -211,6 +211,8 @@ def alerts_since(ts, min_level, n=50):
             "agent": s.get("agent", {}).get("name"),
             "level": s.get("rule", {}).get("level", 0),
             "description": s.get("rule", {}).get("description", ""),
+            "rule_id": s.get("rule", {}).get("id"),
+            "src_ip": (s.get("data") or {}).get("srcip"),
         })
     return out
 

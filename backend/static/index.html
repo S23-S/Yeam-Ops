@@ -45,6 +45,7 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H12l-1 8 8.5-11H12z"/></symbol>
   <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6.4-6.4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></symbol>
   <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3L10 14M21 3l-6.5 18-4-7.5L3 9.5z"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
@@ -417,6 +418,8 @@
       <div class="title-row report-tools">
         <div><h1 data-i="nav_report"></h1><p class="muted" data-i="rp_sub"></p></div>
         <div class="ctl"><select id="rp-days" aria-label="Period"><option value="7" selected data-i="d7"></option><option value="30" data-i="d30"></option><option value="90" data-i="d90"></option></select>
+          <button id="rp-tg" type="button" class="btn-sec"><svg class="ic"><use href="#i-send"/></svg><span data-i="rp_tg"></span></button>
+          <button id="rp-pdf" type="button" class="btn-sec"><svg class="ic"><use href="#i-download"/></svg><span data-i="rp_pdf"></span></button>
           <button id="rp-print" type="button" class="primary"><svg class="ic"><use href="#i-print"/></svg><span data-i="rp_print"></span></button></div>
       </div>
       <article id="rp-doc" class="report"></article>
