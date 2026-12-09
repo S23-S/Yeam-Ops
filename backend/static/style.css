@@ -125,6 +125,7 @@ html[lang="km"] .eyebrow{letter-spacing:0}
 .feat-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#8fb0ff;flex:none}
 .feat-ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hero-foot{margin:auto 0 0;color:#6f7d95;font-size:13px;letter-spacing:.04em}
+.hero-inner::after{content:"";height:20px;flex:none}  /* keeps the old footer line's space so the text stays where it was */
 .login-side{display:grid;place-items:center;padding:72px 28px 40px;background:var(--bg)}
 #login-form{width:100%;max-width:380px;display:grid;gap:18px}
 #login-form h2{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
