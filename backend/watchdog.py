@@ -127,7 +127,7 @@ def notify(db, text):
     for link in db.query(TelegramLink).all():
         u = db.get(User, link.user_id)
         if u and u.active and u.role == "admin" and notifier.allowed(link.chat_id):
-            notifier.tg("sendMessage", chat_id=link.chat_id, text=text)
+            notifier.say(link.chat_id, text)
 
 
 def main():
@@ -141,21 +141,20 @@ def main():
             prev = json.loads(kv_get(db, key, "null") or "null")
             if not r["ok"]:
                 if prev is None or prev.get("ok", True):
-                    bad.append(f"• {name}: {r['detail']}")
+                    bad.append((name, r["detail"]))
                     kv_set(db, key, json.dumps({"ok": False, "since": now, "reminded": now}))
                 elif now - prev.get("reminded", now) > REMIND_EVERY:
                     hours = (now - prev["since"]) / 3600
-                    bad.append(f"• {name}: still failing after {hours:.1f} h ({r['detail']})")
+                    bad.append((name, f"still failing after {hours:.1f} h ({r['detail']})"))
                     prev["reminded"] = now
                     kv_set(db, key, json.dumps(prev))
             elif prev is not None and not prev.get("ok", True):
-                fixed.append(f"• {name}: {r['detail']}")
+                fixed.append((name, r["detail"]))
                 kv_set(db, key, json.dumps({"ok": True}))
         kv_set(db, "watchdog_last", json.dumps({"at": now, "checks": res}))
-        if bad:
-            notify(db, "⚠️ Yeam platform problem\n" + "\n".join(bad) + "\nDetection or alerts may be affected.")
-        if fixed:
-            notify(db, "✅ Yeam platform recovered\n" + "\n".join(fixed))
+        import tgmsg
+        for text in tgmsg.platform(bad, fixed):
+            notify(db, text)
         print("watchdog:", ", ".join(f"{k}={'ok' if v['ok'] else 'FAIL'}" for k, v in res.items()), flush=True)
 
 

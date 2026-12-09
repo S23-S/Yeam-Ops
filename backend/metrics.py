@@ -221,13 +221,11 @@ def sla_watch(db):
             continue
         what = "acknowledged" if st["stage"] == "ack" else "resolved"
         if st["state"] == "breached":
-            head = f"⏰ SLA BREACHED · {soc.case_ref(c.id)} ({c.severity.upper()})"
-            line = f"Not {what} within {_fmt_left(st['ack_min' if st['stage'] == 'ack' else 'resolve_min'] * 60)}."
+            line = f"not {what} within {_fmt_left(st['ack_min' if st['stage'] == 'ack' else 'resolve_min'] * 60)}"
         else:
-            head = f"⏳ SLA at risk · {soc.case_ref(c.id)} ({c.severity.upper()})"
-            line = f"{_fmt_left(st['due'] - now)} left to get it {what}."
-        detect.notify(db, c.client, f"{head}\n{c.title}\nClient: {c.client}\n{line}\n"
-                                    + (f"Assigned to {c.assignee}." if c.assignee else "Nobody is assigned."), c.assignee)
+            line = f"{_fmt_left(st['due'] - now)} left to get it {what}"
+        import tgmsg
+        detect.notify(db, c.client, tgmsg.sla(db, c, st["state"] == "breached", st["stage"], line), c.assignee)
         sent += 1
     if seeding:
         db.add(KV(key="sla_watch_seeded", value=str(now)))

@@ -5,7 +5,10 @@ import sys
 import time
 from collections import defaultdict, deque
 
+import re
 import requests
+
+import tgmsg
 
 import wazuh_client as wazuh
 from db import KV, LinkCode, SessionLocal, TelegramLink, User, init_db
@@ -25,7 +28,7 @@ sent = defaultdict(deque)       # chat_id -> times of messages sent
 
 def tg(method, **params):
     try:
-        r = requests.post(f"{API}/{method}", json=params, timeout=15)
+        r = requests.post(f"{API}/{method}", json=params, timeout=15 + int(params.get("timeout") or 0))
         data = r.json()
     except Exception as e:  # never print e: its text can contain the URL (and the token)
         print(f"telegram {method} failed: {type(e).__name__}", flush=True)
@@ -34,6 +37,65 @@ def tg(method, **params):
         print(f"telegram {method} error code: {data.get('error_code')}", flush=True)
         return None
     return data["result"]
+
+
+def _plain(html_text):
+    import html as _h
+    return _h.unescape(re.sub(r"<[^>]+>", "", html_text))
+
+
+def say(chat_id, text, **extra):
+    """Send an HTML-formatted message (layouts in tgmsg.py). Falls back to plain text if Telegram rejects the markup."""
+    res = tg("sendMessage", chat_id=chat_id, text=text[:4000], parse_mode="HTML", disable_web_page_preview=True, **extra)
+    if res is None:
+        res = tg("sendMessage", chat_id=chat_id, text=_plain(text)[:4000], disable_web_page_preview=True, **extra)
+    return res
+
+
+def tg_file(chat_id, filename, data, caption=""):
+    """Send a PDF as a Telegram document. Returns True on success."""
+    try:
+        r = requests.post(f"{API}/sendDocument", data={"chat_id": chat_id, "caption": caption[:1000], "parse_mode": "HTML"},
+                          files={"document": (filename, data, "application/pdf")}, timeout=90)
+        res = r.json()
+    except Exception as e:  # never print e: its text can contain the URL (and the token)
+        print(f"telegram sendDocument failed: {type(e).__name__}", flush=True)
+        return False
+    if not res.get("ok"):
+        print(f"telegram sendDocument error code: {res.get('error_code')}", flush=True)
+        return False
+    return True
+
+
+report_asked = {}   # user id -> time of the last /report
+
+
+def handle_report(db, chat_id, text):
+    """/report [client] [week|month]: send PDF reports the linked user is allowed to see."""
+    link = db.query(TelegramLink).filter_by(chat_id=chat_id).first()
+    user = db.get(User, link.user_id) if link else None
+    if user is None or not user.active:
+        say(chat_id, "🔒 <b>Link your Yeam account first</b>\nDashboard → Profile → Telegram, then send <code>/start CODE</code> here.")
+        return
+    if time.time() - report_asked.get(user.id, 0) < 60:
+        say(chat_id, "⏱ Please wait a minute before asking for another report.")
+        return
+    report_asked[user.id] = time.time()
+    import report_delivery
+    args = [a.lower() for a in text.split()[1:3]]
+    period = "monthly" if any(a.startswith(("month", "30")) for a in args) else "weekly"
+    mine = report_delivery.clients_for(user)
+    client = next((a for a in args if a in mine), None)
+    if args and not client and not all(a.startswith(("month", "30", "week", "7")) for a in args):
+        say(chat_id, "🏢 <b>Your clients:</b> " + (tgmsg.e(", ".join(mine)) or "none") + "\n\n" + tgmsg.HELP_COMMANDS)
+        return
+    if not mine:
+        say(chat_id, "ℹ️ There are no clients with machines on your account yet.")
+        return
+    say(chat_id, f"⏳ <b>Preparing your {period} report</b>" + (f" for {tgmsg.e(client)}" if client else "") + "…\n<i>This takes about 15 seconds per client.</i>")
+    n = report_delivery.send_to(db, user, chat_id, period, only_client=client)
+    if not n:
+        say(chat_id, "⚠️ Sorry, the report could not be sent. Try again later.")
 
 
 def kv_get(db, key, default=None):
@@ -61,14 +123,22 @@ def handle_message(db, msg):
         for link in db.query(TelegramLink).filter_by(chat_id=chat_id).all():
             db.delete(link)
         db.commit()
-        tg("sendMessage", chat_id=chat_id, text="Alerts stopped. Send /start CODE to link again.")
+        say(chat_id, "🔕 <b>Messages stopped.</b>\nSend <code>/start CODE</code> to link again.")
+        return
+
+    if text.startswith("/help"):
+        say(chat_id, tgmsg.HELP_COMMANDS)
+        return
+
+    if text.startswith("/report"):
+        handle_report(db, chat_id, text)
         return
 
     if not text.startswith("/start"):
         return
     parts = text.split()
     if len(parts) != 2:
-        tg("sendMessage", chat_id=chat_id, text="Send /start followed by your Yeam link code.")
+        say(chat_id, "👋 <b>Yeam Ops bot</b>\nTo link your account: Dashboard → Profile → Telegram, then send <code>/start CODE</code>.")
         return
 
     now = time.time()
@@ -81,7 +151,7 @@ def handle_message(db, msg):
     row = db.get(LinkCode, hashlib.sha256(parts[1].encode()).hexdigest())
     if row is None or row.expires < now:
         q.append(now)
-        tg("sendMessage", chat_id=chat_id, text="That code is invalid or expired.")
+        say(chat_id, "❌ That code is invalid or expired. Create a new one in the dashboard.")
         return
 
     user = db.get(User, row.user_id)
@@ -92,9 +162,32 @@ def handle_message(db, msg):
         db.add(TelegramLink(user_id=row.user_id, chat_id=chat_id))
     db.delete(row)
     db.commit()
-    tg("sendMessage", chat_id=chat_id,
-       text=f"Linked to Yeam account '{user.username}'. You will get level {MIN_LEVEL}+ alerts "
-            f"for your clients. Send /stop to unlink.")
+    say(chat_id, tgmsg.welcome(user.username, MIN_LEVEL))
+
+
+def poll_updates(db, wait):
+    """Handle pending Telegram updates; with wait > 0, long-poll so button presses are answered at once."""
+    offset = int(kv_get(db, "tg_offset", "0"))
+    for upd in tg("getUpdates", offset=offset, timeout=wait, allowed_updates=["message", "callback_query"]) or []:
+        offset = upd["update_id"] + 1
+        kv_set(db, "tg_offset", str(offset))   # first, so a crashing update is not replayed forever
+        if "message" in upd:
+            handle_message(db, upd["message"])
+        elif "callback_query" in upd:
+            import soar
+            soar.handle_button(db, upd["callback_query"], tg)
+
+
+def wait_for_next_cycle(seconds):
+    """Sleep until the next alert check, answering Telegram as soon as something arrives."""
+    end = time.time() + seconds
+    while (left := end - time.time()) > 1:
+        try:
+            with SessionLocal() as db:
+                poll_updates(db, int(min(left, 10)))
+        except Exception as e:
+            print("telegram poll failed:", type(e).__name__, flush=True)
+            time.sleep(min(left, 5))
 
 
 def recipients(db, groups):
@@ -120,19 +213,13 @@ def allowed(chat_id):
 
 
 def fmt(alert, groups, n=1):
-    icon = "🔴" if alert["level"] >= 12 else "🟠"
-    client = ", ".join(sorted(groups)) or "unassigned"
-    desc = (alert["description"] or "")[:200] + (f" (×{n})" if n > 1 else "")
-    return f"{icon} Yeam alert\nClient: {client}\nLevel {alert['level']} · {alert['agent']}\n{desc}"
+    return tgmsg.alert(alert, groups, n)
 
 
 def send(chat_id, items):
     if len(items) > DIGEST_AFTER:
-        worst = max(a["level"] for a, _ in items)
         if allowed(chat_id):
-            tg("sendMessage", chat_id=chat_id,
-               text=f"🔴 Yeam: {len(items)} alerts at level {MIN_LEVEL}+ (highest: {worst}). "
-                    f"Open the dashboard for details.")
+            say(chat_id, tgmsg.alert_burst(items, MIN_LEVEL))
         return
     grouped = {}
     for alert, groups in items:
@@ -143,7 +230,7 @@ def send(chat_id, items):
             grouped[key] = [alert, groups, 1]
     for alert, groups, n in grouped.values():
         if allowed(chat_id):
-            tg("sendMessage", chat_id=chat_id, text=fmt(alert, groups, n))
+            say(chat_id, fmt(alert, groups, n))
 
 
 def now_ts():
@@ -154,13 +241,8 @@ def cycle(db):
     db.query(LinkCode).filter(LinkCode.expires < time.time()).delete()
     db.commit()
 
-    # 1) Telegram messages (link codes, /stop)
-    offset = int(kv_get(db, "tg_offset", "0"))
-    for upd in tg("getUpdates", offset=offset, timeout=0, allowed_updates=["message"]) or []:
-        offset = upd["update_id"] + 1
-        if "message" in upd:
-            handle_message(db, upd["message"])
-        kv_set(db, "tg_offset", str(offset))
+    # 1) Telegram messages (link codes, /stop) and decision buttons
+    poll_updates(db, 0)
 
     # 2) New alerts
     last = kv_get(db, "alert_ts")
@@ -188,6 +270,11 @@ def cycle_with_digest(db):
         daily_digest(db)
     except Exception as e:
         print("digest failed:", type(e).__name__, flush=True)
+    try:
+        import report_delivery
+        report_delivery.scheduled(db)
+    except Exception as e:
+        print("scheduled reports failed:", type(e).__name__, flush=True)
 
 
 # ---------- daily summary ----------
@@ -220,15 +307,8 @@ def client_digest(db, client):
         crit = None
     prof = db.get(ClientProfile, client)
     icon = "🔴" if decision or s["critical"] else "🟠" if hc or contained else "🟢"
-    lines = [f"{icon} {prof.display_name if prof else client}",
-             f"• Alerts: {total}" + (f" ({hc} high/critical)" if hc else ""),
-             f"• Cases: {decision} need decision, {contained} contained" + (f" · {new} new" if new else ""),
-             f"• Machines: {online}/{len(agents)} online"]
-    if blocked:
-        lines.append(f"• Blocked IPs: {blocked}")
-    if crit:
-        lines.append(f"• Critical vulnerabilities: {crit}")
-    return "\n".join(lines)
+    return tgmsg.digest_client(prof.display_name if prof else client, icon, total, hc, decision, contained, new,
+                               online, len(agents), blocked, crit)
 
 
 def digest_for(db, user):
@@ -237,8 +317,7 @@ def digest_for(db, user):
     parts = [p for p in (client_digest(db, g) for g in mine) if p]
     if not parts:
         return None
-    return (f"☀️ Yeam daily summary · {_local_now().strftime('%a %d %b')} (last 24 h)\n\n" + "\n\n".join(parts) +
-            "\n\nOpen the dashboard for details.")
+    return tgmsg.digest(_local_now().strftime("%a %d %b"), parts)
 
 
 def daily_digest(db, force_user=None):
@@ -257,7 +336,7 @@ def daily_digest(db, force_user=None):
             print("digest failed:", type(e).__name__, flush=True)
             continue
         if text and allowed(link.chat_id):
-            tg("sendMessage", chat_id=link.chat_id, text=text[:3900])
+            say(link.chat_id, text)
             print(f"digest sent to {u.username}", flush=True)
 
 
@@ -268,7 +347,7 @@ def send_test(username):
         link = db.get(TelegramLink, u.id) if u else None
         if not link:
             sys.exit("That user has no linked Telegram chat")
-        tg("sendMessage", chat_id=link.chat_id, text="✅ Yeam test message. Alerts will arrive here.")
+        say(link.chat_id, "✅ <b>Yeam test message</b>\nAlerts will arrive here.")
         print("sent")
 
 
@@ -283,7 +362,7 @@ def main():
                 cycle_with_digest(db)
         except Exception as e:
             print("cycle failed:", type(e).__name__, flush=True)
-        time.sleep(POLL_SECONDS)
+        wait_for_next_cycle(POLL_SECONDS)
 
 
 if __name__ == "__main__":
@@ -293,5 +372,10 @@ if __name__ == "__main__":
         init_db()
         with SessionLocal() as db:
             daily_digest(db, force_user=sys.argv[2])
+    elif len(sys.argv) in (3, 4) and sys.argv[1] == "reports":   # send reports now: weekly|monthly [username]
+        init_db()
+        import report_delivery
+        with SessionLocal() as db:
+            print("sent", report_delivery.send_all(db, sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else None))
     else:
         main()

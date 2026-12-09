@@ -17,7 +17,7 @@ https://192.168.239.136:8443 {
 
 # Old address: redirect people to HTTPS. Shuffle keeps calling back over the internal HTTP path.
 http://:8000 {
-	@callback path /respond/callback
+	@callback path /respond/callback /respond/case-update
 	handle @callback {
 		reverse_proxy 127.0.0.1:8001
 	}
