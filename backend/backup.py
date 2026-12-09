@@ -12,6 +12,7 @@ import os
 import pathlib
 import shutil
 import sqlite3
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -34,6 +35,24 @@ def _check_db(path):
         counts = {t: c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
                   for t in ("users", "cases", "case_events", "audit_log")}
     return ok, counts
+
+
+def encrypt_copy(archive):
+    """AES-256 encrypted copy for off-machine storage (gpg symmetric). Needs BACKUP_PASSPHRASE."""
+    pw = os.environ.get("BACKUP_PASSPHRASE", "")
+    if not pw:
+        return None
+    out = archive.with_name(archive.name + ".gpg")
+    subprocess.run(["gpg", "--batch", "--yes", "--quiet", "--symmetric", "--cipher-algo", "AES256",
+                    "--pinentry-mode", "loopback", "--passphrase-fd", "0", "-o", str(out), str(archive)],
+                   input=pw.encode(), check=True, timeout=120)
+    os.chmod(out, 0o600)
+    latest = DEST / "latest.tar.gz.gpg"
+    tmp = DEST / ".latest.tmp"
+    shutil.copy2(out, tmp)
+    os.replace(tmp, latest)          # atomic: a reader never sees half a file
+    os.chmod(latest, 0o600)
+    return out
 
 
 def make_backup():
@@ -72,15 +91,17 @@ def make_backup():
         with tarfile.open(archive, "w:gz") as t:
             t.add(work, arcname=work.name)
         os.chmod(archive, 0o600)
+    encrypted = encrypt_copy(archive)
     # rotation
     cutoff = time.time() - KEEP_DAYS * 86400
     removed = 0
-    for old in DEST.glob("yeam-*.tar.gz"):
+    for old in list(DEST.glob("yeam-*.tar.gz")) + list(DEST.glob("yeam-*.tar.gz.gpg")):
         if old.stat().st_mtime < cutoff:
             old.unlink()
             removed += 1
     info = {"at": time.time(), "file": archive.name, "bytes": archive.stat().st_size, "counts": counts,
-            "kept": len(list(DEST.glob("yeam-*.tar.gz"))), "removed": removed, "ok": True}
+            "kept": len(list(DEST.glob("yeam-*.tar.gz"))), "removed": removed, "ok": True,
+            "encrypted": encrypted.name if encrypted else None}
     _kv_set("backup_last", json.dumps(info))
     print("backup ok:", json.dumps(info), flush=True)
     return info

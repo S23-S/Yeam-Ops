@@ -89,6 +89,20 @@ def checks(db):
             return False, "last backup failed: " + last.get("error", "")
         return age_h < 36, f"last backup {age_h:.1f} h ago ({last.get('bytes', 0) // 1024} KB)"
     run("Backups", backup)
+
+    def offsite():
+        import pathlib
+        d = pathlib.Path.home() / "yeam-backups"
+        latest, mark = d / "latest.tar.gz.gpg", d / ".last_fetch"
+        if not latest.exists():
+            return False, "no encrypted copy yet (BACKUP_PASSPHRASE missing?)"
+        if not mark.exists():
+            return False, "the encrypted copy has never been downloaded"
+        fetched = float(mark.read_text().strip() or 0)
+        age_h = (time.time() - fetched) / 3600
+        stale = latest.stat().st_mtime > fetched and age_h > 48
+        return not stale, f"last downloaded {age_h:.1f} h ago" + (" (newer backup waiting)" if latest.stat().st_mtime > fetched else "")
+    run("Off-machine copy", offsite)
     return out
 
 
