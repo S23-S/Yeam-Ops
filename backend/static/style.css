@@ -118,7 +118,7 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 html[lang="km"] .eyebrow{letter-spacing:0}
 .hero-copy h1{font-size:clamp(30px,3.4vw,44px);line-height:1.15;font-weight:700;letter-spacing:-.02em;color:#fff;margin-bottom:14px}
 .hero-copy p{margin:0;color:#b4c0d4;font-size:17px;max-width:460px}
-.hero-feats{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.hero-feats{list-style:none;margin:0 0 auto;padding:0;display:grid;gap:16px}
 .hero-feats li{display:flex;gap:14px;align-items:flex-start}
 .hero-feats b{display:block;color:#fff;font-weight:600;font-size:15px}
 .hero-feats span:not(.feat-ico){color:#9aa8bf;font-size:14px}
