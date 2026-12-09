@@ -270,3 +270,41 @@
   place();
   applyLang();
 })();
+
+// ---------- drawer: drag the left edge to resize (remembered; double-click resets) ----------
+(() => {
+  "use strict";
+  const drawer = document.getElementById("drawer");
+  if (!drawer) return;
+  const KEY = "yo_drawer_w";
+  const grip = document.createElement("div");
+  grip.className = "drawer-grip";
+  grip.setAttribute("role", "separator");
+  grip.setAttribute("aria-orientation", "vertical");
+  grip.title = "Drag to resize · double-click to reset";
+  drawer.appendChild(grip);
+  const clamp = (w) => Math.round(Math.max(420, Math.min(w, window.innerWidth - 80)));
+  const apply = (w) => { if (w) drawer.style.width = clamp(w) + "px"; else drawer.style.removeProperty("width"); };
+  const redraw = () => window.dispatchEvent(new Event("resize"));   // charts redraw at the new width
+  apply(Number(localStorage.getItem(KEY)) || 0);
+  grip.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    grip.setPointerCapture(ev.pointerId);
+    document.body.classList.add("resizing");
+    const move = (e) => apply(window.innerWidth - e.clientX);
+    const up = () => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", up);
+      grip.removeEventListener("pointercancel", up);
+      document.body.classList.remove("resizing");
+      localStorage.setItem(KEY, String(parseInt(drawer.style.width, 10) || ""));
+      redraw();
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up);
+    grip.addEventListener("pointercancel", up);
+  });
+  grip.addEventListener("dblclick", () => { localStorage.removeItem(KEY); apply(0); redraw(); });
+  window.addEventListener("resize", () => { const w = Number(localStorage.getItem(KEY)); if (w) apply(w); });
+})();

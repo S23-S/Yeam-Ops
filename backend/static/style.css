@@ -863,3 +863,14 @@ code.cmd{display:block;white-space:pre-wrap;word-break:break-all;font-size:12px}
 .dot.off{background:var(--muted)}
 @media (max-width:860px){.ent-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .pb-meter i{background:var(--acc)!important}
+/* drawer: content never wider than the panel; charts take their real height; resize grip */
+.drawer-body{grid-template-columns:minmax(0,1fr);overflow-x:hidden}
+.drawer-body>*{min-width:0}
+.ent-chart{height:auto;margin-bottom:4px}
+.ent-rules li>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawer-grip{position:absolute;left:-4px;top:0;bottom:0;width:9px;cursor:ew-resize;z-index:2;touch-action:none}
+.drawer-grip::after{content:"";position:absolute;left:3px;top:50%;width:3px;height:44px;margin-top:-22px;border-radius:3px;background:var(--line);transition:background .15s,height .15s}
+.drawer-grip:hover::after,body.resizing .drawer-grip::after{background:var(--acc);height:72px;margin-top:-36px}
+body.resizing{cursor:ew-resize;user-select:none}
+body.resizing .drawer{animation:none;transition:none}
+@media (max-width:860px){.drawer-grip{display:none}}
