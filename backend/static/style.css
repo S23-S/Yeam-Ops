@@ -686,3 +686,15 @@ html[lang="km"] .eyebrow-sm{letter-spacing:0}
 .facet{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .facet b{min-width:70px;color:var(--muted)}
 .off-for{color:var(--crit-fg)}
+
+.enr-hidden{display:none!important}
+.enroll h2{font-size:22px}
+.enroll .ghost{justify-self:center}
+
+/* ============ Hardening: health, maintenance ============ */
+.health{margin-bottom:16px}
+.health-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px}
+.hc-row{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;font-size:13.5px;padding:4px 0}
+.hc-row .dot{margin:0}
+.hc-row .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.maint-chip{margin-left:8px;background:var(--high-soft);color:var(--high-fg)}

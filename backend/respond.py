@@ -116,7 +116,7 @@ def _ar(agent_ids, command, ip):
         params={"agents_list": ",".join(agent_ids)},
         headers={"Authorization": f"Bearer {tok}"},
         json={"command": command, "alert": {"data": {"srcip": ip}}},
-        verify=False, timeout=15,
+        verify=wazuh.VERIFY_API, timeout=15,
     )
     d = r.json()
     ok = [str(x) for x in d.get("data", {}).get("affected_items", [])]

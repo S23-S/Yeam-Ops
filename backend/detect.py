@@ -76,6 +76,7 @@ RULES = {
 SEVERITIES = soc.SEVERITIES
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
 RESPONSES = ("auto", "recommend", "none")
+HOST_RULES = ("fim_critical", "privilege_change", "defense_evasion")   # changes on a machine, not an attacker IP
 FAILED = {"authentication_failed", "authentication_failures", "win_authentication_failed", "invalid_login"}
 SUCCESS = {"authentication_success"}
 PRIV_GROUPS = {"adduser", "addgroup", "group_changed", "win_group_changed", "group_created", "account_created"}
@@ -220,6 +221,14 @@ class Engine:
         self.fail_cache = {}
         self.stats = {"alerts": 0, "opened": 0, "updated": 0}
 
+    def maintenance(self, agent_id):
+        """True while an analyst has marked this machine as in planned maintenance."""
+        until = kv_get(self.db, f"maint:{agent_id}")
+        try:
+            return bool(until) and float(until.split("|")[0]) > time.time()
+        except ValueError:
+            return False
+
     def failures(self, ip, agent_id, minutes):
         k = (ip, agent_id, minutes)
         if k not in self.fail_cache:
@@ -253,6 +262,16 @@ class Engine:
             open_case = (db.query(Case).filter(Case.client == client, Case.source_ip == source_ip,
                                                Case.status.notin_(soc.CLOSED))
                          .order_by(Case.created.desc()).first())
+        # Correlate by machine: host-change rules on the same machine within 2 h form one incident
+        # (one software install touches passwd, shadow, group and adds a user: that is one story).
+        if open_case is None and rule in HOST_RULES:
+            agent_id = group.split("|")[0]
+            for c in (db.query(Case).filter(Case.client == client, Case.rule_key.in_(HOST_RULES),
+                                            Case.status.notin_(soc.CLOSED), Case.created > time.time() - 7200)
+                      .order_by(Case.created.desc())):
+                if (c.group_key or "").split("|")[2:3] == [agent_id]:
+                    open_case = c
+                    break
         if open_case is not None:
             n = soc.link_alerts(db, open_case, alerts, ACTOR) if alerts else 0
             new_rule = rule != open_case.rule_key and f"[{RULES[rule]['label']}]" not in (open_case.reason or "")
@@ -306,6 +325,7 @@ class Engine:
                 until = kv_get(self.db, f"expected_restart:{a.get('agent_id')}")
                 if until and float(until) > time.time():
                     continue   # restart caused by a config push from Yeam itself
+            maint = self.maintenance(a.get("agent_id"))
             agent = a.get("agent") or "?"
             text = " ".join(filter(None, [a.get("description"), a.get("win_message"), a.get("log")]))
             if self.on("critical_alert") and lvl >= self.p("critical_alert", "min_level") and not g & SKIP_GROUPS:
@@ -313,11 +333,13 @@ class Engine:
                     f"Critical alert on {agent}: {a.get('description')}",
                     f"Level {lvl} alert “{a.get('description')}” (rule {a.get('rule_id')}) on {agent}"
                     + (f" from {a.get('src_ip')}." if a.get("src_ip") else "."), source_ip=_ip(a.get("src_ip")))
-            if self.on("defense_evasion") and (_mitre(a, "T1562") or EVASION_TEXT.search(text or "")):
+            if maint:
+                self.stats["maintenance"] = self.stats.get("maintenance", 0) + 1
+            if not maint and self.on("defense_evasion") and (_mitre(a, "T1562") or EVASION_TEXT.search(text or "")):
                 add("defense_evasion", a, str(a.get("agent_id")),
                     f"Security tool disabled on {agent}",
                     f"“{a.get('description')}” on {agent}. Attackers disable protection before acting (MITRE T1562).")
-            if self.on("privilege_change") and lvl >= self.p("privilege_change", "min_level") and (
+            if not maint and self.on("privilege_change") and lvl >= self.p("privilege_change", "min_level") and (
                     g & PRIV_GROUPS or str(a.get("win_event_id") or "") in PRIV_EVENTS
                     or _mitre(a, "T1136") or PRIV_TEXT.search(text or "")):
                 who = a.get("win_target_user") or a.get("win_subject_user") or ""
@@ -325,7 +347,7 @@ class Engine:
                     f"Privilege change on {agent}" + (f": {who}" if who else ""),
                     f"“{a.get('description')}” on {agent}" + (f" (account {who})" if who else "") +
                     ". Confirm this change was planned (MITRE T1098/T1136).")
-            if self.on("fim_critical") and a.get("fim_path"):
+            if not maint and self.on("fim_critical") and a.get("fim_path"):
                 path = a["fim_path"].lower()
                 root = next((w for w in _plist(self.p("fim_critical", "paths")) if _under(path, w)), None)
                 if root is None:
@@ -649,3 +671,52 @@ def put_assign(body: AssignPatch, user: User = Depends(auth.admin_only), db: Ses
     kv_set(db, "assign_oncall", body.oncall or "")
     audit.record(db, user.username, "automation.assign", body.mode, body.oncall or "")
     return {"mode": body.mode, "oncall": body.oncall}
+
+
+@router.get("/health")
+def platform_health(user: User = Depends(soc.analyst), db: Session = Depends(get_db)):
+    """Last watchdog run and last backup, for the Platform health card."""
+    def load(k):
+        try:
+            return json.loads(kv_get(db, k, "null") or "null")
+        except ValueError:
+            return None
+    return {"watchdog": load("watchdog_last"), "backup": load("backup_last")}
+
+
+
+# ---------- planned maintenance (change window) ----------
+class Maintenance(BaseModel):
+    minutes: int = Field(ge=0, le=480)
+    reason: str = Field(default="", max_length=200)
+
+
+@router.post("/machines/{client}/{agent_id}/maintenance")
+def set_maintenance(body: Maintenance, client: str = Path(..., pattern=auth.CLIENT_NAME),
+                    agent_id: str = Path(..., pattern=r"^[0-9]{3,6}$"),
+                    user: User = Depends(soc.analyst), db: Session = Depends(get_db)):
+    """Pause host-change rules (file changes, privilege changes, security tool) for a machine."""
+    soc._can(user, client)
+    if agent_id not in [a["id"] for a in wazuh.client_agents(client)]:
+        raise HTTPException(status_code=404, detail="Machine not found")
+    if body.minutes == 0:
+        kv_set(db, f"maint:{agent_id}", "0")
+        audit.record(db, user.username, "maintenance.end", f"{client}/{agent_id}", "")
+        return {"agent_id": agent_id, "until": None}
+    until = time.time() + body.minutes * 60
+    kv_set(db, f"maint:{agent_id}", f"{until}|{user.username}|{body.reason.strip()[:150]}")
+    audit.record(db, user.username, "maintenance.start", f"{client}/{agent_id}",
+                 f"{body.minutes} min: {body.reason.strip()[:200]}")
+    return {"agent_id": agent_id, "until": until}
+
+
+def maintenance_info(db, agent_id):
+    raw = kv_get(db, f"maint:{agent_id}")
+    if not raw or raw == "0":
+        return None
+    parts = (raw.split("|") + ["", ""])[:3]
+    try:
+        until = float(parts[0])
+    except ValueError:
+        return None
+    return {"until": until, "by": parts[1], "reason": parts[2]} if until > time.time() else None

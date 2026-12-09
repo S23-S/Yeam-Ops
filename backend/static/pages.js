@@ -81,6 +81,7 @@
       const nm = el("td");
       nm.appendChild(el("span", "dot " + (m.status === "active" ? "up" : "down")));
       nm.appendChild(document.createTextNode(m.name));
+      if (m.maintenance) nm.appendChild(el("span", "chip maint-chip", "🛠 " + tx("mt_on")));
       tr.appendChild(nm);
       const stc = el("td", "", T[lang]["st_" + m.status] || m.status);
       if (m.status !== "active" && m.last_seen) {
@@ -109,6 +110,41 @@
     });
   }
 
+  Object.assign(T.en, {
+    mt_on: "maintenance", mt_title: "Planned maintenance", mt_until: "In maintenance until", mt_by: "by",
+    mt_about: "Patching or installing software? Pause file-change, privilege-change and security-tool rules for this machine. Attacks from IPs are still detected.",
+    mt_reason: "What are you doing? (e.g. installing updates)", mt_end: "End now", m30: "30 min", m60: "1 hour", m120: "2 hours",
+  });
+  Object.assign(T.km, {
+    mt_on: "ថែទាំ", mt_title: "ការថែទាំដែលបានគ្រោងទុក", mt_until: "កំពុងថែទាំរហូតដល់", mt_by: "ដោយ",
+    mt_about: "កំពុងដំឡើងកម្មវិធី? ផ្អាកច្បាប់ផ្លាស់ប្តូរឯកសារ និងសិទ្ធិសម្រាប់ម៉ាស៊ីននេះ។",
+    mt_reason: "អ្នកកំពុងធ្វើអ្វី?", mt_end: "បញ្ចប់ឥឡូវ", m30: "៣០ នាទី", m60: "១ ម៉ោង", m120: "២ ម៉ោង",
+  });
+
+  function maintBox(m) {
+    const box = el("div", "decide " + (m.maintenance ? "decide-investigating" : ""));
+    box.appendChild(el("b", "decide-title", "🛠 " + tx("mt_title")));
+    if (m.maintenance) {
+      box.appendChild(el("div", "decide-detail", tx("mt_until") + " " + new Date(m.maintenance.until * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
+        " " + tx("mt_by") + " " + m.maintenance.by + (m.maintenance.reason ? " · " + m.maintenance.reason : "")));
+    } else box.appendChild(el("p", "muted small", tx("mt_about")));
+    const reason = el("input"); reason.maxLength = 150; reason.placeholder = tx("mt_reason");
+    const row = el("div", "action-bar");
+    const go = async (minutes) => {
+      const r = await api("/automation/machines/" + encodeURIComponent($("client").value) + "/" + encodeURIComponent(m.id) + "/maintenance",
+        { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ minutes, reason: reason.value }) });
+      if (r.ok) { closeDrawer(); loadMachinesPage(); }
+    };
+    if (!m.maintenance) box.appendChild(reason);
+    [[30, "m30"], [60, "m60"], [120, "m120"]].forEach(([mins, k]) => {
+      const b = el("button", "btn-sec btn-sm", (m.maintenance ? "+" : "") + tx(k)); b.type = "button";
+      b.addEventListener("click", () => go(mins)); row.appendChild(b);
+    });
+    if (m.maintenance) { const e = el("button", "ghost btn-sm", tx("mt_end")); e.type = "button"; e.addEventListener("click", () => go(0)); row.appendChild(e); }
+    box.appendChild(row);
+    return box;
+  }
+
   function openMachine(m) {
     $("d-title").textContent = m.name || "";
     const pill = $("d-pill");
@@ -129,6 +165,7 @@
     add(facts, "m_added", m.date_added ? fixTime(m.date_added) : null);
     add(facts, "seen", m.last_seen ? fixTime(m.last_seen) : null);
     body.appendChild(facts);
+    if (!document.body.classList.contains("is-client")) body.appendChild(maintBox(m));
 
     body.appendChild(el("b", "", tx("m_sev")));
     const chips = el("div", "tags");

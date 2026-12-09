@@ -12,6 +12,12 @@
     tfa_s2: "2. Scan this QR code, or type the key by hand:", tfa_s3: "3. Enter the 6-digit code the app shows:",
     tfa_enable: "Turn on", tfa_done: "Two-factor login is on.", tfa_disable: "Turn off two-factor login",
     tfa_disable_hint: "Enter a current code to turn it off:", tfa_off_done: "Two-factor login is off.",
+    enr_title: "Set up two-factor login", enr_sub: "Your organisation requires it for admins and analysts. It takes a minute.",
+    enr_cancel: "Sign out", tfa_locked: "Required for your role by your organisation.",
+    ms_title: "Login security", ms_switch: "Require two-factor login for admins and analysts",
+    ms_about: "Staff without it must set it up at their next sign-in before they can see anything. Client accounts stay optional.",
+    ms_need_own: "Turn on two-factor login for your own account first (click your name, top right).",
+    ms_enc_on: "2FA secrets are encrypted at rest.", ms_enc_off: "2FA secrets are NOT encrypted (YEAM_DATA_KEY missing).",
   });
   Object.assign(T.km, {
     mfa_code: "លេខកូដផ្ទៀងផ្ទាត់", mfa_hint: "បើកកម្មវិធី authenticator ហើយបញ្ចូលលេខកូដ ៦ ខ្ទង់សម្រាប់ Yeam Ops។",
@@ -24,6 +30,11 @@
     tfa_s2: "២. ស្កេន QR នេះ ឬវាយសោដោយដៃ៖", tfa_s3: "៣. បញ្ចូលលេខកូដ ៦ ខ្ទង់៖",
     tfa_enable: "បើក", tfa_done: "ការចូលពីរជំហានបានបើក។", tfa_disable: "បិទការចូលពីរជំហាន",
     tfa_disable_hint: "បញ្ចូលលេខកូដបច្ចុប្បន្នដើម្បីបិទ៖", tfa_off_done: "ការចូលពីរជំហានបានបិទ។",
+    enr_title: "រៀបចំការចូលពីរជំហាន", enr_sub: "ស្ថាប័នរបស់អ្នកតម្រូវឱ្យមានសម្រាប់អ្នកគ្រប់គ្រង និងអ្នកវិភាគ។",
+    enr_cancel: "ចាកចេញ", tfa_locked: "តម្រូវសម្រាប់តួនាទីរបស់អ្នក។",
+    ms_title: "សុវត្ថិភាពការចូល", ms_switch: "តម្រូវឱ្យមានការចូលពីរជំហានសម្រាប់អ្នកគ្រប់គ្រង និងអ្នកវិភាគ",
+    ms_about: "បុគ្គលិកដែលមិនទាន់មាន ត្រូវរៀបចំនៅពេលចូលបន្ទាប់។", ms_need_own: "សូមបើកការចូលពីរជំហានសម្រាប់គណនីរបស់អ្នកជាមុនសិន។",
+    ms_enc_on: "សម្ងាត់ 2FA ត្រូវបានអ៊ិនគ្រីប។", ms_enc_off: "សម្ងាត់ 2FA មិនត្រូវបានអ៊ិនគ្រីប។",
   });
   const tx = (k) => T[lang][k] || T.en[k] || k;
   let me = null;
@@ -96,6 +107,8 @@
         ci.focus();
       });
       area.appendChild(go);
+    } else if (me.mfa_required) {
+      area.appendChild(el("p", "small muted", "🔒 " + tx("tfa_locked")));
     } else {
       area.appendChild(el("p", "small muted", tx("tfa_disable_hint")));
       const row = el("div", "ctl"); const ci = codeInput(); const off = el("button", "btn-sec", tx("tfa_disable")); off.type = "button";
@@ -113,6 +126,43 @@
     $("drawer").classList.remove("hide");
     $("d-close").focus();
   }
+
+  // Forced set-up inside the login card (used by app.js start() when 2FA is required).
+  window.YOenroll = (meData) => new Promise((resolve) => {
+    const form = $("login-form");
+    const kids = [...form.children];
+    kids.forEach((k) => k.classList.add("enr-hidden"));
+    const box = el("div", "stack enroll");
+    box.append(el("h2", "", tx("enr_title")), el("p", "muted", tx("enr_sub")));
+    const area = el("div", "stack");
+    box.appendChild(area);
+    const err = el("p", "err");
+    const done = (ok) => { box.remove(); kids.forEach((k) => k.classList.remove("enr-hidden")); resolve(ok); };
+    const cancel = el("button", "ghost", tx("enr_cancel")); cancel.type = "button";
+    cancel.addEventListener("click", () => done(false));
+    form.appendChild(box);
+    call("POST", "/me/2fa/setup").then((s) => {
+      if (!s || s.error) { area.appendChild(el("p", "err", (s && s.error) || "")); box.appendChild(cancel); return; }
+      area.appendChild(el("p", "small", tx("tfa_s1")));
+      area.appendChild(el("p", "small", tx("tfa_s2")));
+      const img = el("img", "qr"); img.src = s.qr; img.alt = "QR code for your authenticator app"; area.appendChild(img);
+      area.appendChild(el("code", "secret-key", s.secret.replace(/(.{4})/g, "$1 ").trim()));
+      area.appendChild(el("p", "small", tx("tfa_s3")));
+      const row = el("div", "ctl"); const ci = codeInput(); const on = el("button", "primary", tx("tfa_enable")); on.type = "button";
+      row.append(ci, on); area.append(row, err);
+      const submit = async () => {
+        on.disabled = true;
+        const r = await call("POST", "/me/2fa/enable", { code: ci.value.replace(/\s/g, "") });
+        on.disabled = false;
+        if (!r || r.error) { err.textContent = (r && r.error) || ""; ci.select(); return; }
+        done(true);
+      };
+      on.addEventListener("click", submit);
+      ci.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+      box.appendChild(cancel);
+      ci.focus();
+    });
+  });
 
   $("acct").addEventListener("click", openAccount);
   $("mfa-nudge").addEventListener("click", openAccount);

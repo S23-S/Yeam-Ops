@@ -134,6 +134,12 @@ function logout() {
 
 async function start() {
   const me = await (await api("/me")).json();
+  if (me.mfa_required && !me.mfa && window.YOenroll) {
+    // Two-factor login is required for this role: set it up before anything else opens.
+    const ok = await window.YOenroll(me);
+    if (!ok) { logout(); return; }
+    me.mfa = true;
+  }
   const clients = await (await api("/clients")).json();
   const sel = $("client");
   sel.replaceChildren();

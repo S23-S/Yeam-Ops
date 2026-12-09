@@ -28,7 +28,7 @@ def _ids(name):
 
 
 def _search(index, body):
-    r = requests.post(f"{wazuh.INDEXER}/{index}/_search", json=body, verify=False, timeout=15,
+    r = requests.post(f"{wazuh.INDEXER}/{index}/_search", json=body, verify=wazuh.VERIFY_INDEXER, timeout=15,
                       auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]))
     r.raise_for_status()
     return r.json()
@@ -358,7 +358,7 @@ FIM_FIELDS = ["timestamp", "agent.name", "agent.id", "rule.level", "rule.descrip
 def _wapi(method, path, **kw):
     tok = wazuh.get_token()
     r = requests.request(method, f"{wazuh.WAZUH_API}{path}", headers={"Authorization": f"Bearer {tok}", **kw.pop("headers", {})},
-                         verify=False, timeout=15, **kw)
+                         verify=wazuh.VERIFY_API, timeout=15, **kw)
     return r
 
 

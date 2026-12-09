@@ -20,6 +20,8 @@
     rs_about: "Blocks use Wazuh active response (Linux firewall-drop, Windows netsh) on the attacked machine and expire on their own.",
     rs_private: "Allow automatic blocks of private / internal IPs", rs_allow: "Never block (IPs or networks, comma separated)",
     rs_allow_note: "Always protected as well: localhost, the Wazuh manager and every enrolled machine's own IP.",
+    ph_title: "Platform health", ph_ok: "All systems normal", ph_bad: "Problem detected", ph_checked: "Checked",
+    ph_every: "every 5 minutes; admins are alerted on Telegram",
     fb_title: "File integrity baseline", fb_switch: "Watch critical files in real time on every machine",
     fb_about: "One FIM policy for all clients, pushed to every Wazuh agent group. New clients get it automatically within 10 minutes.",
     fb_applying: "Applying to every client group…", fb_groups: "Client groups",
@@ -91,6 +93,8 @@
     root.replaceChildren();
     const edit = data.can_edit;
 
+    root.appendChild(healthCard());
+
     // engine status
     const top = el("div", "card au-top");
     top.appendChild(el("h3", "", tx("au_title")));
@@ -147,6 +151,7 @@
 
     root.appendChild(responseCard(edit));
     root.appendChild(fimCard(edit));
+    root.appendChild(mfaCard(edit));
 
     // rules
     const head = el("div", "card-head au-rules-head");
@@ -186,6 +191,68 @@
       });
       const row = el("div", "ctl"); row.append(save, msg); card.appendChild(row);
     }
+    return card;
+  }
+
+  function healthCard() {
+    const card = el("div", "card health");
+    const head = el("div", "card-head"); head.appendChild(el("h3", "", T[lang].ph_title || "Platform health"));
+    card.appendChild(head);
+    const body = el("div", "health-grid"); card.appendChild(body);
+    const foot = el("p", "muted small"); card.appendChild(foot);
+    call("GET", "/automation/health").then((d) => {
+      if (!d || d.error) { body.appendChild(el("p", "err", (d && d.error) || "")); return; }
+      const w = d.watchdog;
+      if (!w) { body.appendChild(el("p", "muted small", "Watchdog has not run yet.")); return; }
+      const allOk = Object.values(w.checks).every((c) => c.ok);
+      head.appendChild(el("span", "chip " + (allOk ? "resp-blocked" : "resp-fail"), allOk ? "✓ " + (T[lang].ph_ok || "All systems normal") : "⚠ " + (T[lang].ph_bad || "Problem detected")));
+      Object.entries(w.checks).forEach(([name, c]) => {
+        const r = el("div", "hc-row");
+        r.append(el("span", "dot " + (c.ok ? "up" : "down")), el("b", "", name), el("span", "muted small", c.detail));
+        body.appendChild(r);
+      });
+      const age = Math.round((Date.now() / 1000 - w.at) / 60);
+      const b = d.backup;
+      foot.textContent = (T[lang].ph_checked || "Checked") + " " + age + " min ago · " + (T[lang].ph_every || "every 5 minutes, admins are alerted on Telegram") +
+        (b && b.ok ? " · Last backup " + new Date(b.at * 1000).toLocaleString() + " (" + Math.round(b.bytes / 1024) + " KB, " + b.kept + " kept)" : "");
+    });
+    return card;
+  }
+
+  function mfaCard(edit) {
+    const card = el("div", "card");
+    card.appendChild(el("div", "card-head")).appendChild(el("h3", "", T[lang].ms_title || "Login security"));
+    card.appendChild(el("p", "muted small", T[lang].ms_about || T.en.ms_about));
+    const body = el("div", "stack");
+    card.appendChild(body);
+    const render = (d) => {
+      body.replaceChildren();
+      const row = el("div", "ctl");
+      const sw = el("label", "switch"); const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = d.required;
+      const mine = d.staff.find((u) => u.username === ($("who").textContent.split(" ")[0] || ""));
+      cb.disabled = !edit;
+      sw.append(cb, el("span", "", T[lang].ms_switch || T.en.ms_switch));
+      row.appendChild(sw);
+      const msg = el("span", "small");
+      if (edit) {
+        const save = el("button", "primary btn-sm", tx("au_save")); save.type = "button";
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          const r = await call("PUT", "/automation/mfa", { required: cb.checked });
+          save.disabled = false;
+          if (r && !r.error) { render(r); return; }
+          msg.className = "small err"; msg.textContent = (r && r.error) || "";
+        });
+        row.append(save, msg);
+      }
+      body.appendChild(row);
+      if (edit && mine && !mine.mfa) body.appendChild(el("p", "note-warn small", T[lang].ms_need_own || T.en.ms_need_own));
+      const tags = el("div", "tags");
+      d.staff.forEach((u) => tags.appendChild(el("span", "chip " + (u.mfa ? "resp-blocked" : "resp-rec"), (u.mfa ? "✓ " : "✗ ") + u.username + " · " + u.role)));
+      body.appendChild(tags);
+      body.appendChild(el("p", "muted small", d.encrypted ? "🔐 " + (T[lang].ms_enc_on || T.en.ms_enc_on) : "⚠️ " + (T[lang].ms_enc_off || T.en.ms_enc_off)));
+    };
+    call("GET", "/automation/mfa").then((d) => { if (d && !d.error) render(d); });
     return card;
   }
 

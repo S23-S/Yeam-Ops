@@ -1,0 +1,15 @@
+[Unit]
+Description=Yeam Ops API
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=yeam
+WorkingDirectory=/home/yeam/Yeam-Ops/backend
+EnvironmentFile=/home/yeam/Yeam-Ops/backend/.env
+ExecStart=/home/yeam/Yeam-Ops/backend/venv/bin/uvicorn main:app --host 127.0.0.1 --port 8001 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

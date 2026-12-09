@@ -1,0 +1,27 @@
+# Yeam Ops: HTTPS in front of the dashboard (managed by Yeam setup)
+{
+	auto_https disable_redirects
+}
+
+https://192.168.239.136:8443 {
+	tls internal
+	encode gzip
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8001
+}
+
+# Old address: redirect people to HTTPS. Shuffle keeps calling back over the internal HTTP path.
+http://:8000 {
+	@callback path /respond/callback
+	handle @callback {
+		reverse_proxy 127.0.0.1:8001
+	}
+	handle {
+		redir https://192.168.239.136:8443{uri} 308
+	}
+}

@@ -1,0 +1,9 @@
+[Unit]
+Description=Yeam Ops watchdog (checks the platform, alerts admins on Telegram)
+
+[Service]
+Type=oneshot
+User=yeam
+WorkingDirectory=/home/yeam/Yeam-Ops/backend
+EnvironmentFile=/home/yeam/Yeam-Ops/backend/.env
+ExecStart=/home/yeam/Yeam-Ops/backend/venv/bin/python watchdog.py

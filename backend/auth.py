@@ -4,7 +4,7 @@ import os
 import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from fastapi import Depends, HTTPException, Path
+from fastapi import Depends, HTTPException, Path, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -54,7 +54,11 @@ def create_token(username, typ="access", minutes=TOKEN_MINUTES):
     return jwt.encode({"sub": username, "exp": exp, "typ": typ}, secret(), algorithm=ALGORITHM)
 
 
-def current_user(token: str = Depends(oauth2), db: Session = Depends(get_db)):
+# While 2FA set-up is required but not done, only these paths work (so the user can set it up).
+ENROLL_PATHS = ("/me", "/me/2fa/setup", "/me/2fa/enable", "/token/refresh", "/automation/mfa")
+
+
+def current_user(request: Request, token: str = Depends(oauth2), db: Session = Depends(get_db)):
     bad = HTTPException(
         status_code=401,
         detail="Invalid or expired token",
@@ -70,6 +74,10 @@ def current_user(token: str = Depends(oauth2), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == payload.get("sub")).first()
     if user is None or not user.active:
         raise bad
+    if request.url.path not in ENROLL_PATHS:
+        from security import needs_enrollment
+        if needs_enrollment(db, user):
+            raise HTTPException(status_code=403, detail="mfa_enrollment_required")
     return user
 
 

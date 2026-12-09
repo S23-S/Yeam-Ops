@@ -81,12 +81,13 @@ def token_refresh(user: User = Depends(auth.current_user)):
 
 
 @app.get("/me")
-def me(user: User = Depends(auth.current_user)):
+def me(user: User = Depends(auth.current_user), db: Session = Depends(get_db)):
     return {
         "username": user.username,
         "role": user.role,
         "clients": sorted(auth.allowed_clients(user)),
         "mfa": bool(user.totp_enabled),
+        "mfa_required": __import__("security").mfa_required(db, user),
     }
 
 
@@ -427,7 +428,13 @@ def client_machines(
     name: str = Depends(auth.client_access),
     user: User = Depends(auth.current_user),
 ):
-    return wazuh.machines(name, with_ip=(user.role != "client"))
+    out = wazuh.machines(name, with_ip=(user.role != "client"))
+    import detect
+    from db import SessionLocal
+    with SessionLocal() as db:
+        for mach in out:
+            mach["maintenance"] = detect.maintenance_info(db, mach["id"])
+    return out
 
 
 # ---- Admin API ----

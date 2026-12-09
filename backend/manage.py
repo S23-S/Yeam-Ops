@@ -72,6 +72,19 @@ def set_password(a):
     print(f"Password updated for '{a.username}'")
 
 
+def reset_2fa(a):
+    """Break-glass: turn off 2FA for a user from the server console (lost phone, lost key)."""
+    import audit
+    with SessionLocal() as db:
+        u = db.query(User).filter_by(username=a.username).first()
+        if not u:
+            sys.exit("No such user")
+        u.totp_secret, u.totp_pending, u.totp_enabled = None, None, False
+        db.commit()
+        audit.record(db, "console", "mfa.reset", a.username, "manage.py reset-2fa")
+    print(f"Two-factor login reset for '{a.username}'. They will be asked to set it up again if it is required.")
+
+
 if __name__ == "__main__":
     init_db()
     p = argparse.ArgumentParser(description="Yeam user management")
@@ -96,6 +109,10 @@ if __name__ == "__main__":
     sp = sub.add_parser("set-password")
     sp.add_argument("username")
     sp.set_defaults(fn=set_password)
+
+    r2 = sub.add_parser("reset-2fa", help="turn off 2FA for a user (break-glass)")
+    r2.add_argument("username")
+    r2.set_defaults(fn=reset_2fa)
 
     args = p.parse_args()
     args.fn(args)

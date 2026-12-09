@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Yeam Ops backup (02:00 Cambodia time), and at boot if one was missed
+
+[Timer]
+OnCalendar=*-*-* 19:00:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

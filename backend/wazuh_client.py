@@ -3,11 +3,15 @@ import os
 import requests
 import urllib3
 
-# Lab only: Wazuh uses self-signed certs. We'll verify properly on the real server.
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-
-WAZUH_API = "https://localhost:55000"
-INDEXER = "https://localhost:9200"
+WAZUH_API = os.environ.get("WAZUH_API_URL", "https://localhost:55000")
+INDEXER = os.environ.get("WAZUH_INDEXER_URL", "https://localhost:9200")
+# TLS verification: a CA bundle path per service. Without one we fall back to no verification (lab mode)
+# and say so once in the log; the watchdog reports it too.
+VERIFY_API = os.environ.get("WAZUH_API_CA") or False
+VERIFY_INDEXER = os.environ.get("WAZUH_INDEXER_CA") or False
+if not (VERIFY_API and VERIFY_INDEXER):
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    print("wazuh_client: TLS verification to Wazuh is OFF (set WAZUH_API_CA / WAZUH_INDEXER_CA)", flush=True)
 
 # Only fetch the fields a dashboard needs, not the whole alert document.
 ALERT_FIELDS = [
@@ -25,7 +29,7 @@ def get_token():
     r = requests.post(
         f"{WAZUH_API}/security/user/authenticate?raw=true",
         auth=(os.environ["WAZUH_API_USER"], os.environ["WAZUH_API_PASSWORD"]),
-        verify=False,
+        verify=VERIFY_API,
         timeout=10,
     )
     r.raise_for_status()
@@ -37,7 +41,7 @@ def _call(method, path, **kwargs):
         method,
         f"{WAZUH_API}{path}",
         headers={"Authorization": f"Bearer {get_token()}"},
-        verify=False,
+        verify=VERIFY_API,
         timeout=10,
         **kwargs,
     )
@@ -120,7 +124,7 @@ def latest_alerts(n=5, agent_ids=None, min_level=0, category=None):
         f"{INDEXER}/wazuh-alerts-*/_search",
         json=body,
         auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]),
-        verify=False,
+        verify=VERIFY_INDEXER,
         timeout=10,
     )
     r.raise_for_status()
@@ -155,7 +159,7 @@ def alert_summary(agent_ids, hours=24):
         f"{INDEXER}/wazuh-alerts-*/_search",
         json=body,
         auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]),
-        verify=False,
+        verify=VERIFY_INDEXER,
         timeout=10,
     )
     r.raise_for_status()
@@ -194,7 +198,7 @@ def alerts_since(ts, min_level, n=50):
         f"{INDEXER}/wazuh-alerts-*/_search",
         json=body,
         auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]),
-        verify=False,
+        verify=VERIFY_INDEXER,
         timeout=10,
     )
     r.raise_for_status()
@@ -234,7 +238,7 @@ def alert_timeline(agent_ids, hours=24):
             f"{INDEXER}/wazuh-alerts-*/_search",
             json=body,
             auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]),
-            verify=False,
+            verify=VERIFY_INDEXER,
             timeout=10,
         )
         r.raise_for_status()
@@ -259,7 +263,7 @@ def _cached_get(path):
         return requests.get(
             f"{WAZUH_API}{path}",
             headers={"Authorization": f"Bearer {_tok['v']}"},
-            verify=False,
+            verify=VERIFY_API,
             timeout=10,
         )
 
@@ -322,7 +326,7 @@ def alert_counts_by_agent(agent_ids, hours=24):
         f"{INDEXER}/wazuh-alerts-*/_search",
         json=body,
         auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]),
-        verify=False,
+        verify=VERIFY_INDEXER,
         timeout=10,
     )
     r.raise_for_status()
@@ -432,7 +436,7 @@ def _search(body):
         f"{INDEXER}/wazuh-alerts-*/_search",
         json=body,
         auth=(os.environ["INDEXER_USER"], os.environ["INDEXER_PASSWORD"]),
-        verify=False,
+        verify=VERIFY_INDEXER,
         timeout=10,
     )
     r.raise_for_status()
