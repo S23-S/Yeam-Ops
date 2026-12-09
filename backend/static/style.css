@@ -118,13 +118,14 @@ button:disabled{opacity:.55;cursor:not-allowed;transform:none}
 html[lang="km"] .eyebrow{letter-spacing:0}
 .hero-copy h1{font-size:clamp(30px,3.4vw,44px);line-height:1.15;font-weight:700;letter-spacing:-.02em;color:#fff;margin-bottom:14px}
 .hero-copy p{margin:0;color:#b4c0d4;font-size:17px;max-width:460px}
-.hero-feats{list-style:none;margin:0;padding:0;display:grid;gap:16px}
+.hero-feats{list-style:none;margin:0 0 auto;padding:0;display:grid;gap:16px}
 .hero-feats li{display:flex;gap:14px;align-items:flex-start}
 .hero-feats b{display:block;color:#fff;font-weight:600;font-size:15px}
 .hero-feats span:not(.feat-ico){color:#9aa8bf;font-size:14px}
 .feat-ico{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#8fb0ff;flex:none}
 .feat-ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hero-foot{margin:auto 0 0;color:#6f7d95;font-size:13px;letter-spacing:.04em}
+.hero-inner::after{content:"";height:20px;flex:none}  /* keeps the old footer line's space so the text stays where it was */
 .login-side{display:grid;place-items:center;padding:72px 28px 40px;background:var(--bg)}
 #login-form{width:100%;max-width:380px;display:grid;gap:18px}
 #login-form h2{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}

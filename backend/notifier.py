@@ -75,7 +75,7 @@ def handle_report(db, chat_id, text):
     link = db.query(TelegramLink).filter_by(chat_id=chat_id).first()
     user = db.get(User, link.user_id) if link else None
     if user is None or not user.active:
-        say(chat_id, "🔒 <b>Link your Yeam account first</b>\nDashboard → Profile → Telegram, then send <code>/start CODE</code> here.")
+        say(chat_id, "🔒 <b>Link your Yeam account first</b>\nAsk your admin for a link code (Admin → Users), then send <code>/start CODE</code> here.")
         return
     if time.time() - report_asked.get(user.id, 0) < 60:
         say(chat_id, "⏱ Please wait a minute before asking for another report.")
@@ -138,7 +138,7 @@ def handle_message(db, msg):
         return
     parts = text.split()
     if len(parts) != 2:
-        say(chat_id, "👋 <b>Yeam Ops bot</b>\nTo link your account: Dashboard → Profile → Telegram, then send <code>/start CODE</code>.")
+        say(chat_id, "👋 <b>Yeam Ops bot</b>\nTo link your account, ask your admin for a link code (Admin → Users), then send <code>/start CODE</code>.")
         return
 
     now = time.time()

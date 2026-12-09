@@ -1,4 +1,4 @@
-# Detection, investigation and SOC performance
+# Detection, response, investigation and SOC performance
 
 ## Detection rules (Admin → Automation)
 | Rule | Fires on | Default |
@@ -51,3 +51,27 @@ browser/Windows Update noise excluded). Run it again to update the config.
 SLA per severity (acknowledge / resolve; admins edit targets), MTTD/MTTA/MTTR medians, SLA compliance,
 false-positive rate per rule with tuning advice, analyst workload, at-risk/breached list. Telegram warns the
 assignee at 80 % of the SLA and on breach (once per case and stage).
+
+## SOAR: Shuffle case enrichment
+Every new automatic case whose alerts contain a public IP, a domain or a file hash is sent to the Shuffle workflow
+**Yeam Case Enrichment** (`SHUFFLE_CASE_WEBHOOK`). The workflow looks the indicators up in Shodan InternetDB,
+VirusTotal (at most 4 lookups per case, free-tier friendly) and AlienVault OTX, then calls back
+`POST /respond/case-update` with the `X-Yeam-Secret` header.
+
+- The note is added to the case timeline (`🤖 Shuffle enrichment · verdict · details`) and to the audit log.
+- Severity can only be **raised**, and only on open cases; a raise is announced on Telegram.
+- Create or update the workflow with `venv/bin/python ../infra/shuffle/build_workflow.py` (needs `SHUFFLE_API_KEY`;
+  `VT_API_KEY` / `OTX_API_KEY` become Shuffle workflow variables, never part of the workflow code).
+
+## Telegram decisions
+When a case recommends blocking its source IP, the Telegram message carries **Block 1h**, **Block 24h** and **Skip**.
+A tap is accepted only from a chat linked to an active admin or analyst who has access to that client, only while the
+case is open and still awaiting a decision, and only within 24 h of the case being opened. The block goes through the
+same containment path as the dashboard (allowlist, own machines and private ranges are refused) and is recorded in
+the case timeline and audit log; the buttons are then removed and the outcome is posted as a reply.
+
+## Reports (PDF)
+Weekly (Monday) and monthly (1st) PDF security reports are sent on Telegram at the digest hour, once per period
+(*Admin → Automation → Scheduled reports*). Admins receive an all-clients overview plus every client's report,
+analysts their assigned clients, client users only their own organisation in the client-safe version. Reports can
+also be downloaded or sent from the Reports page, or requested in the bot with `/report [client] [month]`.
