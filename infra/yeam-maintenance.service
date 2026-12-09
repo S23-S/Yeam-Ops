@@ -1,0 +1,7 @@
+[Unit]
+Description=Yeam Ops weekly housekeeping (old raw logs, finished Shuffle job containers, dangling images)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /home/yeam/Yeam-Ops/infra/yeam-maintenance.sh

@@ -21,3 +21,4 @@ node_modules/
 
 # test / tool caches
 .pytest_cache/
+backend/retention.env

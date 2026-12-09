@@ -103,6 +103,20 @@ def checks(db):
         stale = latest.stat().st_mtime > fetched and age_h > 48
         return not stale, f"last downloaded {age_h:.1f} h ago" + (" (newer backup waiting)" if latest.stat().st_mtime > fetched else "")
     run("Off-machine copy", offsite)
+
+    def retention():
+        import retention as rt
+        st = rt.status()
+        days = rt.settings(db)["alerts_days"]
+        if "yeam-alerts-retention" not in st["policies"]:
+            return False, "no retention policy on alert indices (run: python retention.py apply)"
+        if st["alert_indices"] and st["managed"] < st["alert_indices"]:
+            return False, f"{st['alert_indices'] - st['managed']} alert indices have no retention policy"
+        old = st["oldest_days"] or 0
+        if old > days + 3:
+            return False, f"oldest alerts are {old:.0f} days old but should be gone after {days}"
+        return True, f"alerts kept {days} d; oldest {old:.0f} d; {st['managed']} indices managed"
+    run("Data retention", retention)
     return out
 
 

@@ -20,6 +20,11 @@
     rs_about: "Blocks use Wazuh active response (Linux firewall-drop, Windows netsh) on the attacked machine and expire on their own.",
     rs_private: "Allow automatic blocks of private / internal IPs", rs_allow: "Never block (IPs or networks, comma separated)",
     rs_allow_note: "Always protected as well: localhost, the Wazuh manager and every enrolled machine's own IP.",
+    rt_title: "Data retention", rt_days: "days", rt_alerts: "Alerts searchable for", rt_logs: "Raw alert logs archived for",
+    rt_about: "Older data is deleted automatically so the disk never fills. Searchable alerts power the dashboard, cases and hunting; the compressed raw logs stay on the Wazuh manager for investigations and audits.",
+    rt_managed: "alert indices under the policy", rt_oldest: "oldest", rt_ops: "monitoring data kept", rt_maint: "Last weekly clean-up",
+    rt_logs_del: "old raw logs deleted", rt_cont: "finished Shuffle job containers removed",
+    rt_warn: "A shorter period permanently deletes the older alerts the next time the indexer checks (within a few hours).",
     ph_title: "Platform health", ph_ok: "All systems normal", ph_bad: "Problem detected", ph_checked: "Checked",
     ph_every: "every 5 minutes; admins are alerted on Telegram",
     fb_title: "File integrity baseline", fb_switch: "Watch critical files in real time on every machine",
@@ -152,6 +157,7 @@
     root.appendChild(responseCard(edit));
     root.appendChild(fimCard(edit));
     root.appendChild(mfaCard(edit));
+    root.appendChild(retentionCard(edit));
 
     // rules
     const head = el("div", "card-head au-rules-head");
@@ -216,6 +222,47 @@
       foot.textContent = (T[lang].ph_checked || "Checked") + " " + age + " min ago · " + (T[lang].ph_every || "every 5 minutes, admins are alerted on Telegram") +
         (b && b.ok ? " · Last backup " + new Date(b.at * 1000).toLocaleString() + " (" + Math.round(b.bytes / 1024) + " KB, " + b.kept + " kept)" : "");
     });
+    return card;
+  }
+
+  function retentionCard(edit) {
+    const card = el("div", "card");
+    card.appendChild(el("div", "card-head")).appendChild(el("h3", "", tx("rt_title")));
+    card.appendChild(el("p", "muted small", tx("rt_about")));
+    const body = el("div", "stack"); card.appendChild(body);
+    const render = (d) => {
+      body.replaceChildren();
+      const grid = el("div", "rule-params");
+      const sel = (label, choices, value) => {
+        const f = el("label", "field"); f.appendChild(el("span", "", label));
+        const s = el("select"); choices.forEach((c) => { const o = el("option", "", c + " " + tx("rt_days")); o.value = c; s.appendChild(o); });
+        s.value = String(value); s.disabled = !edit; f.appendChild(s); grid.appendChild(f); return s;
+      };
+      const al = sel(tx("rt_alerts"), d.alert_choices, d.alerts_days);
+      const lg = sel(tx("rt_logs"), d.log_choices, d.logs_days);
+      body.appendChild(grid);
+      const st = d.status || {};
+      body.appendChild(el("p", "small", st.error ? "⚠ " + st.error :
+        "✓ " + st.managed + "/" + st.alert_indices + " " + tx("rt_managed") + (st.oldest_days != null ? " · " + tx("rt_oldest") + " " + Math.round(st.oldest_days) + " " + tx("rt_days") : "") +
+        " · " + tx("rt_ops") + " " + d.ops_days + " " + tx("rt_days")));
+      if (d.maintenance) body.appendChild(el("p", "muted small", tx("rt_maint") + " " + new Date(d.maintenance.at * 1000).toLocaleString() + ": " +
+        d.maintenance.raw_logs_deleted + " " + tx("rt_logs_del") + ", " + d.maintenance.containers_removed + " " + tx("rt_cont") + ", disk " + d.maintenance.disk_percent + "%"));
+      if (edit) {
+        const warn = el("p", "note-warn small hide", tx("rt_warn"));
+        const row = el("div", "ctl"); const msg = el("span", "small");
+        const save = el("button", "primary btn-sm", tx("au_save")); save.type = "button";
+        al.addEventListener("change", () => warn.classList.toggle("hide", Number(al.value) >= d.alerts_days));
+        save.addEventListener("click", async () => {
+          save.disabled = true;
+          const r = await call("PUT", "/automation/retention", { alerts_days: Number(al.value), logs_days: Number(lg.value) });
+          save.disabled = false;
+          if (r && !r.error) { render(r); return; }
+          msg.className = "small err"; msg.textContent = (r && r.error) || "";
+        });
+        row.append(save, msg); body.append(warn, row);
+      }
+    };
+    call("GET", "/automation/retention").then((d) => { if (d && !d.error) render(d); else body.appendChild(el("p", "err", (d && d.error) || "")); });
     return card;
   }
 

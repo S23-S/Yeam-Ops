@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly Yeam Ops housekeeping (Sunday 03:00 Cambodia time; at boot if missed)
+
+[Timer]
+OnCalendar=Sat *-*-* 20:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

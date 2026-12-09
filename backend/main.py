@@ -472,3 +472,8 @@ app.include_router(security.router)
 import reports
 
 app.include_router(reports.router)
+
+# ---- Data retention ----
+import retention
+
+app.include_router(retention.router)
