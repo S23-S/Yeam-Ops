@@ -558,6 +558,7 @@
 
   // ---------- cases page ----------
   let cf = "decision", clist = [];
+  const csel = new Set();
   const cclient = () => $("c-client").value;
 
   function fillClientFilter() {
@@ -611,6 +612,13 @@
     list.forEach((c) => {
       const tr = el("tr", "click sev-row-" + c.severity);
       tr.tabIndex = 0;
+      const cbt = el("td", "cb");
+      const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.checked = csel.has(c.id); cb.setAttribute("aria-label", "Select " + c.ref);
+      cb.addEventListener("click", (ev) => ev.stopPropagation());
+      cb.addEventListener("change", () => { cb.checked ? csel.add(c.id) : csel.delete(c.id); syncCbulk(list); });
+      cbt.appendChild(cb);
+      tr.appendChild(cbt);
       tr.appendChild(el("td", "nowrap mono", c.ref));
       const ti = el("td", "desc");
       ti.appendChild(el("span", "", c.title));
@@ -628,6 +636,16 @@
       tr.addEventListener("keydown", (ev) => { if (ev.key === "Enter") openCase(c.id); });
       body.appendChild(tr);
     });
+    syncCbulk(list);
+  }
+
+  function syncCbulk(list) {
+    [...csel].forEach((id) => { if (!clist.some((c) => c.id === id)) csel.delete(id); });
+    $("c-bulk").classList.toggle("hide", csel.size === 0);
+    $("c-bulk-n").textContent = csel.size + " " + tx("selected");
+    const all = $("c-all");
+    all.checked = list.length > 0 && list.every((c) => csel.has(c.id));
+    all.indeterminate = csel.size > 0 && !all.checked;
   }
 
   const RULE_LABEL = {
@@ -855,12 +873,31 @@
   $("sup-open").addEventListener("click", openSuppressions);
   const setLane = (v) => {
     cf = v;
+    csel.clear();
     document.querySelectorAll("#c-tabs button").forEach((x) => x.classList.toggle("on", x.dataset.cf === v));
     loadCases();
   };
   document.querySelectorAll("#c-tabs button").forEach((b) => b.addEventListener("click", () => setLane(b.dataset.cf)));
   document.querySelectorAll("#page-cases [data-goto]").forEach((k) => k.addEventListener("click", () => setLane(k.dataset.goto)));
-  $("c-client").addEventListener("change", loadCases);
+  $("c-client").addEventListener("change", () => { csel.clear(); loadCases(); });
+  $("c-all").addEventListener("change", () => {
+    const q = $("c-q").value.trim().toLowerCase();
+    clist.filter((c) => !q || [c.ref, c.title, c.assignee, c.source_ip, c.client].filter(Boolean).join(" ").toLowerCase().includes(q))
+      .forEach((c) => ($("c-all").checked ? csel.add(c.id) : csel.delete(c.id)));
+    renderCases();
+  });
+  $("c-bulk").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button[data-cb]");
+    if (!b) return;
+    if (b.dataset.cb === "clear") { csel.clear(); renderCases(); return; }
+    b.disabled = true;
+    const r = await call("POST", "/cases/bulk", { ids: [...csel], status: b.dataset.cb });
+    b.disabled = false;
+    if (!r || r.error) { toast(r && r.error || tx("err_generic"), true); return; }
+    toast(tx("s_" + b.dataset.cb) + " · " + r.updated.length);
+    csel.clear();
+    loadCases();
+  });
   $("c-q").addEventListener("input", renderCases);
   $("c-refresh").addEventListener("click", loadCases);
   $("c-new").addEventListener("click", () => caseForm([]));

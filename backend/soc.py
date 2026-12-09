@@ -464,3 +464,26 @@ def add_alerts(body: LinkAlerts, cid: int = Path(..., ge=1), user: User = Depend
         _event(db, c, user.username, "link", f"Linked {n} alert(s)")
     db.commit()
     return {"linked": n}
+
+
+class BulkCases(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=200)
+    status: str = Field(pattern=r"^(investigating|resolved|false_positive)$")
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/cases/bulk")
+def bulk_cases(body: BulkCases, user: User = Depends(analyst), db: Session = Depends(get_db)):
+    """Close or move many cases at once (e.g. a burst of noise). Each case keeps its own timeline entry."""
+    done, skipped = [], []
+    for cid in body.ids:
+        c = db.get(Case, cid)
+        if c is None or (user.role != "admin" and c.client not in auth.allowed_clients(user)) or c.status == body.status:
+            skipped.append(cid)
+            continue
+        patch_case(CasePatch(status=body.status), cid=cid, user=user, db=db)
+        if body.note:
+            _event(db, c, user.username, "note", body.note.strip())
+            db.commit()
+        done.append(cid)
+    return {"updated": done, "skipped": skipped}

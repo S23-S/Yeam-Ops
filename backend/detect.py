@@ -62,7 +62,10 @@ RULES = {
                             "/etc/cron.d, /etc/crontab, /var/spool/cron, /etc/systemd/system, "
                             "C:\\Windows\\System32\\drivers\\etc\\hosts, C:\\Windows\\System32\\Tasks, "
                             "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup",
-                   "ignore_modified": "C:\\Windows\\System32\\Tasks\\Microsoft", "response": "none"},
+                   "ignore_paths": "C:\\Windows\\System32\\Tasks\\SoftLanding",
+                   "ignore_modified": "C:\\Windows\\System32\\Tasks\\Microsoft, C:\\Windows\\System32\\Tasks\\MicrosoftEdgeUpdate*, "
+                                      "C:\\Windows\\System32\\Tasks\\GoogleUpdate*, C:\\Windows\\System32\\Tasks\\OneDrive*",
+                   "response": "none"},
     },
     "agent_offline": {
         "label": "Machine offline", "severity": "medium",
@@ -135,6 +138,21 @@ def _fetch_since(cursor, n=500):
         a["fim_event"] = (s.get("syscheck") or {}).get("event")
         out.append(a)
     return out
+
+
+def _plist(value):
+    """Comma-separated paths/patterns from a rule setting, lower-cased, trailing slashes dropped."""
+    return [x.strip().lower().rstrip("\\/") for x in str(value or "").split(",") if x.strip()]
+
+
+def _under(path, pattern):
+    """True if path is pattern itself, lies inside it, or matches it as a * wildcard."""
+    import fnmatch
+    path = path.lower()
+    if "*" in pattern or "?" in pattern:
+        return fnmatch.fnmatchcase(path, pattern) or fnmatch.fnmatchcase(path, pattern + "\\*") \
+            or fnmatch.fnmatchcase(path, pattern + "/*")
+    return path == pattern or path.startswith(pattern + "\\") or path.startswith(pattern + "/")
 
 
 def _ip(ip):
@@ -255,8 +273,11 @@ class Engine:
                 self.stats["updated"] += 1
             return None
         # Respect the analyst: a pattern closed as false positive in the last 24h stays closed.
-        fp = (db.query(Case).filter(Case.group_key == gk, Case.status == "false_positive",
-                                    Case.resolved > time.time() - 86400).first())
+        # Not for file changes: a case there covers a whole folder, and dismissing one burst of
+        # noise must not hide a planted task later (tune ignore_paths / ignore_modified instead).
+        fp = None if rule == "fim_critical" else (
+            db.query(Case).filter(Case.group_key == gk, Case.status == "false_positive",
+                                  Case.resolved > time.time() - 86400).first())
         if fp is not None:
             return None
         if rule != "agent_offline" and not alerts:
@@ -305,15 +326,18 @@ class Engine:
                     f"“{a.get('description')}” on {agent}" + (f" (account {who})" if who else "") +
                     ". Confirm this change was planned (MITRE T1098/T1136).")
             if self.on("fim_critical") and a.get("fim_path"):
-                watch = [x.strip().lower() for x in str(self.p("fim_critical", "paths")).split(",") if x.strip()]
                 path = a["fim_path"].lower()
-                quiet = [x.strip().lower().rstrip("\\/") for x in str(self.p("fim_critical", "ignore_modified")).split(",") if x.strip()]
-                if a.get("fim_event") == "modified" and any(
-                        path == q or path.startswith(q + "\\") or path.startswith(q + "/") for q in quiet):
-                    pass   # e.g. Windows rewriting its own built-in scheduled tasks; new/deleted files still alert
-                elif any(path == w or path.startswith(w.rstrip("\\/") + "/") or path.startswith(w.rstrip("\\/") + "\\") for w in watch):
-                    add("fim_critical", a, f"{a.get('agent_id')}|{path}",
-                        f"Critical file changed on {agent}: {a['fim_path']}",
+                root = next((w for w in _plist(self.p("fim_critical", "paths")) if _under(path, w)), None)
+                if root is None:
+                    pass
+                elif any(_under(path, q) for q in _plist(self.p("fim_critical", "ignore_paths"))):
+                    pass   # e.g. Windows "Soft Landing" tips tasks, recreated with random names at every logon
+                elif a.get("fim_event") == "modified" and any(_under(path, q) for q in _plist(self.p("fim_critical", "ignore_modified"))):
+                    pass   # updaters rewriting their own tasks; new or deleted files there still alert
+                else:
+                    # One case per machine and watched location (not per file), so a burst of changes stays together.
+                    add("fim_critical", a, f"{a.get('agent_id')}|{root}",
+                        f"Critical file changes on {agent}: {root}",
                         f"{a['fim_path']} was {a.get('fim_event') or 'changed'} on {agent}.")
             if self.on("brute_success") and g & SUCCESS:
                 ip = a.get("src_ip")

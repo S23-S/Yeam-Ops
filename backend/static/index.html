@@ -294,8 +294,15 @@
           <span class="input-wrap grow"><svg class="ic"><use href="#i-search"/></svg><input id="c-q" type="search" maxlength="60"></span>
           <button id="c-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
         </div>
+        <div id="c-bulk" class="bulk hide" role="region" aria-label="Bulk actions">
+          <b id="c-bulk-n"></b>
+          <button type="button" data-cb="false_positive" class="btn-sec"><svg class="ic"><use href="#i-ban"/></svg><span data-i="dismiss"></span></button>
+          <button type="button" data-cb="resolved" class="btn-sec"><svg class="ic"><use href="#i-check"/></svg><span data-i="resolve"></span></button>
+          <button type="button" data-cb="investigating" class="btn-sec"><svg class="ic"><use href="#i-search"/></svg><span data-i="investigate"></span></button>
+          <button type="button" data-cb="clear" class="ghost" data-i="clear"></button>
+        </div>
         <div class="scroll"><table>
-          <thead><tr><th data-i="case"></th><th data-i="c_title"></th><th data-i="severity"></th><th data-i="status"></th><th data-i="response"></th><th data-i="assignee"></th><th data-i="nav_alerts"></th><th data-i="updated"></th></tr></thead>
+          <thead><tr><th class="cb"><input id="c-all" type="checkbox" aria-label="Select all"></th><th data-i="case"></th><th data-i="c_title"></th><th data-i="severity"></th><th data-i="status"></th><th data-i="response"></th><th data-i="assignee"></th><th data-i="nav_alerts"></th><th data-i="updated"></th></tr></thead>
           <tbody id="c-rows"></tbody>
         </table></div>
         <div id="c-empty" class="empty hide"><svg class="ic"><use href="#i-folder"/></svg><span data-i="no_cases"></span></div>
