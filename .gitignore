@@ -3,7 +3,14 @@
 *.pem
 *.key
 *.crt
+*.gpg
 secrets/
+backend/retention.env
+
+# data and backups
+*.db
+*.db-journal
+yeam-backups/
 
 # python
 __pycache__/
@@ -15,10 +22,7 @@ node_modules/
 
 # editor / os
 .vscode/
-.DS_Store*.db
-
-*.db
+.DS_Store
 
 # test / tool caches
 .pytest_cache/
-backend/retention.env
