@@ -13,6 +13,9 @@
     au_oncall_d: "Every new case goes to one person (falls back to rotation if they can't see the client).",
     au_off_d: "Cases stay unassigned until someone takes them.", au_save: "Save",
     au_rules: "Detection rules", au_7d: "cases in 7 days", au_saved: "Saved", au_readonly: "Only admins can change these settings.",
+    ti_title: "Threat-intel feeds", ti_about: "Public lists of malicious IPs, domains and file hashes. Every alert is checked against them, and Wazuh checks Sysmon network and DNS events on the machines themselves. A hit opens a “Threat-intel match” case.",
+    ti_ind: "indicators", ti_needkey: "Needs a free abuse.ch Auth-Key (ABUSECH_AUTH_KEY in .env)", ti_wait: "Not downloaded yet",
+    ti_refreshed: "updated", ti_every: "refreshed every", ti_sync: "pushed to Wazuh", ti_domains: "domains", ti_refresh: "Refresh feeds now", ti_working: "Downloading and pushing to Wazuh…",
     p_min_level: "Minimum level", p_failures: "Failed logins", p_window_minutes: "Within (minutes)",
     p_min_score: "Minimum AbuseIPDB score", p_paths: "Watched files (comma separated)", p_minutes: "Offline for (minutes)",
     p_ignore_paths: "Ignore completely (known-noisy locations)", p_ignore_modified: "Ignore modifications under (new/deleted files still alert, * wildcards allowed)", p_response: "Response", r_auto: "🛡 Auto-block the source IP", r_rec: "⚖️ Recommend block (analyst decides)", r_none: "Case only (analyst decides)",
@@ -44,6 +47,9 @@
     au_oncall_d: "ករណីថ្មីទាំងអស់ទៅមនុស្សម្នាក់។",
     au_off_d: "ករណីនៅតែមិនចាត់តាំងរហូតដល់មាននរណាម្នាក់ទទួលយក។", au_save: "រក្សាទុក",
     au_rules: "ច្បាប់រកឃើញ", au_7d: "ករណីក្នុង ៧ ថ្ងៃ", au_saved: "បានរក្សាទុក", au_readonly: "មានតែអ្នកគ្រប់គ្រងទេដែលអាចផ្លាស់ប្តូរ។",
+    ti_title: "បញ្ជីគំរាមកំហែង", ti_about: "បញ្ជី IP ដែន និង hash ដែលមានគ្រោះថ្នាក់។ ការជូនដំណឹងទាំងអស់ត្រូវបានពិនិត្យ។",
+    ti_ind: "សូចនាករ", ti_needkey: "ត្រូវការ Auth-Key ពី abuse.ch", ti_wait: "មិនទាន់ទាញយក",
+    ti_refreshed: "បានធ្វើបច្ចុប្បន្នភាព", ti_every: "ធ្វើបច្ចុប្បន្នភាពរៀងរាល់", ti_sync: "បានបញ្ជូនទៅ Wazuh", ti_domains: "ដែន", ti_refresh: "ធ្វើបច្ចុប្បន្នភាពឥឡូវ", ti_working: "កំពុងទាញយក…",
     p_min_level: "កម្រិតអប្បបរមា", p_failures: "ការចូលបរាជ័យ", p_window_minutes: "ក្នុងរយៈពេល (នាទី)",
     p_min_score: "ពិន្ទុ AbuseIPDB អប្បបរមា", p_paths: "ឯកសារដែលតាមដាន", p_minutes: "ដាច់ក្នុងរយៈពេល (នាទី)",
     p_ignore_paths: "មិនអើពើទាំងស្រុង", p_ignore_modified: "មិនអើពើការកែប្រែក្រោម", p_response: "ការឆ្លើយតប", r_auto: "🛡 បិទ IP ប្រភពដោយស្វ័យប្រវត្តិ", r_rec: "⚖️ ណែនាំឱ្យបិទ (អ្នកវិភាគសម្រេច)", r_none: "តែករណី (អ្នកវិភាគសម្រេច)",
@@ -156,6 +162,7 @@
 
     root.appendChild(responseCard(edit));
     root.appendChild(fimCard(edit));
+    root.appendChild(intelCard(edit));
     root.appendChild(mfaCard(edit));
     root.appendChild(retentionCard(edit));
 
@@ -196,6 +203,46 @@
         msg.textContent = r && !r.error ? "✓ " + tx("au_saved") : (r && r.error) || "";
       });
       const row = el("div", "ctl"); row.append(save, msg); card.appendChild(row);
+    }
+    return card;
+  }
+
+  function intelCard(edit) {
+    const card = el("div", "card");
+    const head = el("div", "card-head"); head.appendChild(el("h3", "", tx("ti_title"))); card.appendChild(head);
+    card.appendChild(el("p", "muted small", tx("ti_about")));
+    const body = el("div", "ti-feeds"); card.appendChild(body);
+    const foot = el("p", "muted small"); card.appendChild(foot);
+    const render = (d) => {
+      body.replaceChildren();
+      d.feeds.forEach((f) => {
+        const r = el("div", "ti-feed");
+        const st = f.ok === true ? "up" : f.ok === false ? "down" : "off";
+        r.appendChild(el("span", "dot " + st));
+        const t = el("div", "ti-name");
+        t.append(el("b", "", f.label), el("span", "muted small", f.about + " (" + f.kinds + ")"));
+        r.appendChild(t);
+        r.appendChild(el("span", f.ok === false ? "err small" : "muted small", f.ok === true ? f.count.toLocaleString() + " " + tx("ti_ind")
+          : f.error || (f.needs_key && !f.key_set ? tx("ti_needkey") : tx("ti_wait"))));
+        body.appendChild(r);
+      });
+      const s = d.wazuh_sync;
+      foot.textContent = d.total.toLocaleString() + " " + tx("ti_ind") + " · " + (d.last_refresh ? tx("ti_refreshed") + " " + new Date(d.last_refresh * 1000).toLocaleString() : tx("ti_wait")) +
+        " · " + tx("ti_every") + " " + d.refresh_hours + "h" + (s ? " · " + tx("ti_sync") + " " + new Date(s.at * 1000).toLocaleString() + " (" + s.ip + " IPs, " + s.domain + " " + tx("ti_domains") + ")" : "");
+    };
+    call("GET", "/soc/intel").then((d) => { if (d && !d.error) render(d); });
+    if (edit) {
+      const msg = el("span", "small");
+      const b = el("button", "btn-sec btn-sm", tx("ti_refresh")); b.type = "button";
+      b.addEventListener("click", async () => {
+        b.disabled = true; msg.className = "muted small"; msg.textContent = tx("ti_working");
+        const d = await call("POST", "/soc/intel/refresh");
+        b.disabled = false;
+        if (!d || d.error) { msg.className = "small err"; msg.textContent = (d && d.error) || ""; return; }
+        msg.className = "small ok-txt"; msg.textContent = "✓ " + tx("au_saved");
+        render(d);
+      });
+      const row = el("div", "ctl"); row.append(b, msg); card.appendChild(row);
     }
     return card;
   }

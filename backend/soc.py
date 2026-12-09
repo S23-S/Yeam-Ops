@@ -234,6 +234,7 @@ def _case_view(db, c, counts=None):
         "updated": c.updated, "acked": c.acked, "resolved": c.resolved, "alerts": n,
         "rule_key": c.rule_key, "reason": c.reason, "action_state": c.action_state,
         "action_detail": c.action_detail, "action_until": c.action_until,
+        "sla": sla_state(c, sla_settings(db)),
     }
 
 
@@ -487,3 +488,45 @@ def bulk_cases(body: BulkCases, user: User = Depends(analyst), db: Session = Dep
             db.commit()
         done.append(cid)
     return {"updated": done, "skipped": skipped}
+
+
+
+# ---------- SLA: time limits per severity ----------
+SLA_DEFAULTS = {"critical": {"ack": 15, "resolve": 240}, "high": {"ack": 60, "resolve": 1440},
+                "medium": {"ack": 240, "resolve": 4320}, "low": {"ack": 1440, "resolve": 10080}}   # minutes
+AT_RISK = 0.8   # 80 % of the time used = at risk
+
+
+def sla_settings(db):
+    from db import KV
+    row = db.get(KV, "sla")
+    out = {k: dict(v) for k, v in SLA_DEFAULTS.items()}
+    if row:
+        try:
+            for sev, v in json.loads(row.value).items():
+                if sev in out:
+                    out[sev].update({k: int(x) for k, x in v.items() if k in ("ack", "resolve")})
+        except (ValueError, TypeError):
+            pass
+    return out
+
+
+def _stage(start, done, limit_min, now):
+    """ok / at_risk / breached for an open stage; met / missed for a finished one."""
+    due = start + limit_min * 60
+    if done is not None:
+        return {"state": "met" if done <= due else "missed", "due": due, "took": done - start}
+    used = (now - start) / (limit_min * 60)
+    return {"state": "breached" if now > due else "at_risk" if used >= AT_RISK else "ok", "due": due,
+            "left": due - now}
+
+
+def sla_state(case, settings=None, now=None):
+    now = now or time.time()
+    lim = (settings or SLA_DEFAULTS).get(case.severity, SLA_DEFAULTS["medium"])
+    closed = case.status in CLOSED
+    ack = _stage(case.created, case.acked or (case.resolved if closed else None), lim["ack"], now)
+    res = _stage(case.created, case.resolved if closed else None, lim["resolve"], now)
+    current = res if (case.acked or closed) else ack
+    return {"ack": ack, "resolve": res, "stage": "resolve" if (case.acked or closed) else "ack",
+            "state": current["state"], "due": current["due"], "ack_min": lim["ack"], "resolve_min": lim["resolve"]}

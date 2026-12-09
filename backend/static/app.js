@@ -330,7 +330,7 @@ async function lookupIp() {
 }
 
 $("login-form").addEventListener("submit", login);
-$("out").addEventListener("click", logout);
+$("out").addEventListener("click", logout);   // clicked by the user menu after the confirm dialog (ux.js)
 $("refresh").addEventListener("click", refreshAll);
 $("lvl").addEventListener("change", refreshAll);
 $("client").addEventListener("change", refreshAll);

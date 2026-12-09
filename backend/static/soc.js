@@ -100,6 +100,8 @@
   const band = (n) => (n >= 12 ? "critical" : n >= 9 ? "high" : n >= 7 ? "medium" : "low");
   const client = () => $("client").value;
   const staff = () => !document.body.classList.contains("is-client");
+  // clickable entity (IP / user / machine) for staff; plain text for clients
+  const E = (k, v, txt, cl) => (staff() && window.YOent && v ? YOent(k, v, txt == null ? v : txt, "", cl) : el("span", "", txt == null ? (v || "") : txt));
   let me = null;
 
   // ---------- small helpers ----------
@@ -189,7 +191,7 @@
   function srcCell(a) {
     const td = el("td", "col-who src");
     if (!a.src_ip) { td.appendChild(el("span", "muted", "—")); return td; }
-    td.appendChild(el("code", "ip", a.src_ip));
+    const ipEl = E("ip", a.src_ip); ipEl.classList.add("ip"); td.appendChild(ipEl);
     const c = repChip(a);
     if (c) td.appendChild(c);
     return td;
@@ -213,6 +215,21 @@
     const r = a.rep && a.rep.verdict !== "clean" ? repChip(a) : null;
     if (r) { td.appendChild(document.createTextNode(" ")); td.appendChild(r); }
     if (a.state) { const s = stateChip(a); if (s) { td.appendChild(document.createTextNode(" ")); td.appendChild(s); } }
+  }
+
+  // "Investigate" row: one chip per distinct entity on an alert / case
+  function entityRow(list, cl) {
+    const seen = new Set();
+    const row = el("div", "ent-row");
+    row.appendChild(el("span", "muted small", tx("investigate_ent")));
+    list.forEach(([k, v]) => {
+      if (!v || v === "-" || /\$$/.test(v) || seen.has(k + v) || (k === "ip" && /^(127\.|::1$)/.test(v))) return;
+      seen.add(k + v);
+      const b = YOent(k, v, v, "chip-ent ent-" + k, cl);
+      b.prepend(icon(k === "ip" ? "i-globe" : k === "user" ? "i-user" : "i-monitor"));
+      row.appendChild(b);
+    });
+    return seen.size ? row : el("span");
   }
 
   // ---------- reputation block (drawer) ----------
@@ -264,6 +281,7 @@
     const lv = levelClass(a.level);
     const body = openDrawerShell(a.description || "", String(a.level), lv, false);
     if (back) body.appendChild(btn("← " + back.label, "ghost btn-sm back-btn", null, back.fn));
+    window.YOdrawerBack = () => ({ label: (a.description || "").slice(0, 28) || tx("nav_alerts"), fn: () => openAlert(a, group, back) });
 
     if (staff() && a.id) {
       const ids = (group && group.length ? group : [a]).map((x) => x.id);
@@ -301,6 +319,13 @@
       body.appendChild(repBlock(a.src_ip, a.ip_scope, a.rep));
     }
 
+    if (staff()) body.appendChild(entityRow([["host", a.agent], ["ip", a.src_ip], ["ip", a.dst_ip],
+      ["user", a.win_target_user], ["user", a.win_subject_user], ["user", a.src_user], ["user", a.dst_user]]));
+    body.appendChild(facts([
+      [tx("proc"), a.process], [tx("cmdline"), a.cmdline ? el("code", "cmd", a.cmdline) : null], [tx("parent"), a.parent],
+      [tx("dst"), a.dst_ip ? a.dst_ip + (a.dst_port ? ":" + a.dst_port : "") : null], [tx("dns"), a.dns_query],
+      [tx("hashes"), a.hashes || a.sha256 ? el("code", "cmd", a.hashes || a.sha256) : null],
+    ]));
     body.appendChild(facts([
       [t("time"), fixTime(a.time)], [t("agent"), a.agent], [t("d_rule"), a.rule_id],
       [t("d_check"), a.check_title], [t("d_result"), a.check_result], [t("d_event"), a.win_event_id],
@@ -510,7 +535,7 @@
       }
       tr.appendChild(el("td", "t", fixTime(a.time)));
       const lv = el("td"); lv.appendChild(el("span", "pill " + levelClass(a.level), a.level)); tr.appendChild(lv);
-      tr.appendChild(el("td", "nowrap", a.agent));
+      tr.appendChild(el("td", "nowrap")).appendChild(E("host", a.agent));
       const d = el("td", "desc");
       d.appendChild(el("span", "", a.description || ""));
       if (g.length > 1) d.appendChild(el("span", "count", "×" + g.length));
@@ -628,6 +653,7 @@
       tr.appendChild(ti);
       const sv = el("td"); sv.appendChild(el("span", "pill " + sevCls[c.severity], tx("sev_" + c.severity))); tr.appendChild(sv);
       const st = el("td"); st.appendChild(statusChip(c.status)); tr.appendChild(st);
+      const sl = el("td", "nowrap"); sl.appendChild(window.YOsla ? YOsla(c.sla) : el("span", "", "")); tr.appendChild(sl);
       const rs = el("td", "nowrap"); rs.appendChild(responseChip(c)); tr.appendChild(rs);
       tr.appendChild(el("td", c.assignee ? "" : "muted", c.assignee || tx("unassigned")));
       tr.appendChild(el("td", "", String(c.alerts)));
@@ -652,9 +678,10 @@
     critical_alert: "Critical alert", brute_force: "Brute force", brute_success: "Login after failures",
     defense_evasion: "Security tool disabled", privilege_change: "Privilege change", known_bad_ip: "Known malicious IP",
     fim_critical: "Critical file changed", agent_offline: "Machine offline",
+    threat_intel: "Threat-intel match", suspicious_process: "Suspicious process (Sysmon)",
   };
   const EV_ICON = { created: "i-folder", note: "i-msg", status: "i-layers", assign: "i-user", severity: "i-alert", link: "i-link",
-    action: "i-shield", correlate: "i-layers" };
+    action: "i-shield", correlate: "i-layers", playbook: "i-check" };
 
   function durSelect() {
     const s = el("select", "dur-sel");
@@ -716,7 +743,13 @@
     const c = await call("GET", "/cases/" + id);
     if (!c || c.error) { toast(c && c.error || tx("err_generic"), true); return; }
     const body = openDrawerShell(c.ref + " · " + c.title, tx("sev_" + c.severity), sevCls[c.severity], true);
+    window.YOdrawerBack = () => ({ label: c.ref, fn: () => openCase(id) });
+    let pb = null;
     const patch = async (p) => {
+      if (p.status === "resolved" && pb && pb.done < pb.total && window.YOconfirm) {
+        const go = await YOconfirm({ title: tx("pb_unfinished_t"), text: (pb.total - pb.done) + " " + tx("pb_unfinished"), ok: tx("resolve") });
+        if (!go) return;
+      }
       const r = await call("PATCH", "/cases/" + id, p);
       if (!r || r.error) { toast(r && r.error || tx("err_generic"), true); return; }
       openCase(id);
@@ -732,6 +765,38 @@
       why.appendChild(el("div", "", c.reason));
       body.appendChild(why);
     }
+    const ents = [["ip", c.source_ip]];
+    (c.alert_list || []).slice(0, 50).forEach((a) => ents.push(["host", a.agent], ["user", a.win_target_user], ["user", a.dst_user], ["ip", a.dst_ip]));
+    body.appendChild(entityRow(ents.slice(0, 40), c.client));
+
+    const pbBox = el("div", "pb");
+    body.appendChild(pbBox);
+    const drawPb = (d) => {
+      pb = d;
+      pbBox.replaceChildren();
+      const h = el("div", "pb-head");
+      h.append(el("b", "", "📋 " + tx("pb_title") + " · " + d.name), el("span", "muted small", d.done + " / " + d.total));
+      const m = el("div", "meter pb-meter"); const i = el("i"); i.style.width = (100 * d.done / Math.max(1, d.total)) + "%"; m.appendChild(i);
+      pbBox.append(h, m);
+      d.steps.forEach((s) => {
+        const row = el("label", "pb-step" + (s.done ? " done" : ""));
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = s.done; cb.disabled = closed;
+        cb.addEventListener("change", async () => {
+          cb.disabled = true;
+          const r = await call("POST", "/cases/" + id + "/playbook/" + s.id, { done: cb.checked });
+          if (!r || r.error) { toast(r && r.error || tx("err_generic"), true); cb.checked = !cb.checked; cb.disabled = false; return; }
+          drawPb(r);
+        });
+        const txt = el("span", "pb-txt");
+        txt.appendChild(el("span", "", s.text));
+        if (s.hint) txt.appendChild(el("small", "muted", s.hint));
+        if (s.done && s.by) txt.appendChild(el("small", "pb-by", "✓ " + s.by + " · " + ago(s.ts)));
+        row.append(cb, txt);
+        pbBox.appendChild(row);
+      });
+    };
+    call("GET", "/cases/" + id + "/playbook").then((d) => { if (d && !d.error) drawPb(d); });
+
     if (c.status === "false_positive" && c.alert_list && c.alert_list.length && c.alert_list[0].rule_id) {
       const tip = el("div", "state-line");
       tip.appendChild(el("span", "", tx("fp_tip")));
@@ -763,7 +828,7 @@
 
     body.appendChild(facts([
       [tx("c_client"), c.client], [tx("opened_by"), c.created_by], [tx("opened"), new Date(c.created * 1000).toLocaleString()],
-      [t("updated"), ago(c.updated)], [tx("tta"), c.acked ? dur(c.acked - c.created) : null],
+      [t("updated"), ago(c.updated)], ["SLA", window.YOsla ? YOsla(c.sla) : null], [tx("tta"), c.acked ? dur(c.acked - c.created) : null],
       [tx("ttr"), c.resolved ? dur(c.resolved - c.created) : null],
     ]));
 
@@ -786,7 +851,7 @@
         li.appendChild(el("span", "pill mini " + levelClass(a.level), a.level));
         const txt = el("div");
         txt.appendChild(el("div", "", a.description || a.id));
-        txt.appendChild(el("small", "muted", (a.time ? fixTime(a.time) : "") + (a.agent ? " · " + a.agent : "") + (a.src_ip ? " · " + a.src_ip : "")));
+        txt.appendChild(el("small", "muted", (a.time ? fixTime(a.time) : "") + (a.agent ? " · " + a.agent : "") + (a.src_ip ? " · " + a.src_ip : "") + (a.process ? " · " + a.process.split("\\").pop() : "")));
         li.appendChild(txt);
         li.addEventListener("click", () => openAlert(a, null, back));
         li.addEventListener("keydown", (ev) => { if (ev.key === "Enter") openAlert(a, null, back); });
@@ -834,7 +899,7 @@
     if (staff()) loadOpenCases();
   }
 
-  window.YO = { openAlert, openCase, decorateCell, caseForm };
+  window.YO = { openAlert, openCase, decorateCell, caseForm, openDrawerShell, facts, section, repBlock, btn, call, toast, icon };
 
   window.addEventListener("yo:page", (ev) => {
     if (ev.detail === "alerts") loadAlerts();

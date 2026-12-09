@@ -28,18 +28,17 @@
 
   function checkboxes(box, selected) {
     box.replaceChildren();
-    names.forEach((n) => {
-      const lab = el("label", "chk");
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.value = n;
-      cb.checked = selected.includes(n);
-      lab.appendChild(cb);
-      lab.appendChild(document.createTextNode(" " + n));
-      box.appendChild(lab);
-    });
+    const lab = el("label", "field");
+    lab.appendChild(el("span", "", T[lang].th_clients || "Clients"));
+    const s = el("select", "clients-ms");
+    s.multiple = true;
+    s.setAttribute("aria-label", "Clients");
+    s.dataset.placeholder = "Choose clients…";
+    names.forEach((n) => { const o = el("option", "", n); o.value = n; o.selected = selected.includes(n); s.appendChild(o); });
+    lab.appendChild(s);
+    box.appendChild(lab);
   }
-  const picked = (box) => Array.from(box.querySelectorAll("input:checked")).map((c) => c.value);
+  const picked = (box) => { const s = box.querySelector("select"); return s ? [...s.selectedOptions].map((o) => o.value) : []; };
 
   function showSecret(box, label, value) {
     const s = el("div", "secret");
@@ -122,13 +121,13 @@
       if (d && d.username) { await loadAdmin(); openUser(d); }
     });
     btn("Reset password", async () => {
-      if (!confirm("Reset the password for " + u.username + "?")) return;
+      if (!(await YOconfirm({ title: "Reset the password for " + u.username + "?", text: "Their current password stops working immediately.", ok: "Reset password", danger: true }))) return;
       const d = await act("POST", enc + "/reset-password");
       if (d && d.password) showSecret(out, "New password (shown once):", d.password);
     });
     if (u.mfa) {
       btn("Reset 2FA (lost phone)", async () => {
-        if (!confirm("Turn off two-factor login for " + u.username + "? They can set it up again after signing in.")) return;
+        if (!(await YOconfirm({ title: "Reset two-factor login for " + u.username + "?", text: "Use this when they lost their phone. They set it up again at their next sign-in.", ok: "Reset 2FA", danger: true }))) return;
         const d = await act("POST", enc + "/reset-2fa");
         if (d) { await loadAdmin(); openUser({ ...u, mfa: false }); }
       });
@@ -191,6 +190,7 @@
     $("au-users").classList.toggle("hide", tab !== "users");
     $("au-audit").classList.toggle("hide", tab !== "audit");
     $("au-auto").classList.toggle("hide", tab !== "automation");
+    $("wiz-open").classList.toggle("hide", tab !== "users");
     if (tab === "audit") loadAudit(); else if (tab === "users") loadAdmin();
   }));
   $("nu-go").addEventListener("click", createUser);

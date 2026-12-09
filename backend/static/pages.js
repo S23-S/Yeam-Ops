@@ -20,7 +20,7 @@
   });
   const tx = (k) => T[lang][k] || T.en[k] || k;
 
-  const PAGES = ["overview", "alerts", "cases", "analytics", "hunt", "vulns", "fim", "machines", "report", "admin"];
+  const PAGES = ["overview", "alerts", "cases", "analytics", "hunt", "vulns", "fim", "machines", "report", "perf", "admin"];
   let current = "overview";
 
   function route() {

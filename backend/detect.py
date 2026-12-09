@@ -67,6 +67,16 @@ RULES = {
                                       "C:\\Windows\\System32\\Tasks\\GoogleUpdate*, C:\\Windows\\System32\\Tasks\\OneDrive*",
                    "response": "none"},
     },
+    "threat_intel": {
+        "label": "Threat-intel match", "severity": "critical",
+        "about": "An IP, domain or file hash seen on your machines is on a threat-intel feed (botnet C2, malware infrastructure, compromised hosts).",
+        "params": {"response": "recommend"},
+    },
+    "suspicious_process": {
+        "label": "Suspicious process (Sysmon)", "severity": "high",
+        "about": "Wazuh's Sysmon rules flagged process behaviour: encoded PowerShell, Office spawning shells, credential dumping, LOLBins (MITRE T1059, T1003, T1218).",
+        "params": {"min_level": 10, "response": "none"},
+    },
     "agent_offline": {
         "label": "Machine offline", "severity": "medium",
         "about": "An approved machine stopped reporting. It may be down, or someone stopped the agent.",
@@ -76,7 +86,7 @@ RULES = {
 SEVERITIES = soc.SEVERITIES
 SEV_RANK = {s: i for i, s in enumerate(SEVERITIES)}
 RESPONSES = ("auto", "recommend", "none")
-HOST_RULES = ("fim_critical", "privilege_change", "defense_evasion")   # changes on a machine, not an attacker IP
+HOST_RULES = ("fim_critical", "privilege_change", "defense_evasion", "suspicious_process")   # changes on a machine, not an attacker IP
 FAILED = {"authentication_failed", "authentication_failures", "win_authentication_failed", "invalid_login"}
 SUCCESS = {"authentication_success"}
 PRIV_GROUPS = {"adduser", "addgroup", "group_changed", "win_group_changed", "group_created", "account_created"}
@@ -85,8 +95,8 @@ PRIV_TEXT = re.compile(r"sudoers|added to (the )?(group|administrators)|administ
                        r"new user added|new group added|user account (was )?created|member was added", re.I)
 EVASION_TEXT = re.compile(r"(defender|antivirus|anti-virus|real-?time protection|tamper protection|firewall|"
                           r"audit (log|policy)).{0,40}(disabled|turned off|stopped|cleared)|log (was )?cleared", re.I)
-SKIP_GROUPS = {"sca", "vulnerability-detector"}
-FIELDS = wazuh.ALERT_FIELDS + ["@timestamp", "syscheck.path", "syscheck.event"]
+SKIP_GROUPS = {"sca", "vulnerability-detector", "yeam_intel"}   # yeam_intel hits become "Threat-intel match" cases
+FIELDS = wazuh.ALERT_FIELDS + ["@timestamp", "syscheck.path", "syscheck.event"]   # ALERT_FIELDS includes Sysmon fields
 
 
 # ---------- settings ----------
@@ -220,6 +230,16 @@ class Engine:
         self.sups = {}
         self.fail_cache = {}
         self.stats = {"alerts": 0, "opened": 0, "updated": 0}
+        self.intel = {}
+
+    def load_intel(self, alerts):
+        """Look up every IP / domain / hash in this batch against the threat-intel feeds (one query)."""
+        import intel
+        vals = set()
+        for a in alerts:
+            vals.update(filter(None, (a.get("src_ip"), a.get("dst_ip"), a.get("dns_query"), a.get("sha256"))))
+            vals.update(intel.parse_hashes(a.get("hashes")))
+        self.intel = intel.lookup(self.db, vals) if vals else {}
 
     def maintenance(self, agent_id):
         """True while an analyst has marked this machine as in planned maintenance."""
@@ -318,6 +338,11 @@ class Engine:
                     batches[k] = [title, reason, [], severity, source_ip]
                 batches[k][2].append(a)
 
+        if self.on("threat_intel"):
+            try:
+                self.load_intel(alerts)
+            except Exception as e:
+                print("intel lookup failed:", type(e).__name__, flush=True)
         for a in alerts:
             g = _groups(a)
             lvl = a.get("level") or 0
@@ -328,7 +353,9 @@ class Engine:
             maint = self.maintenance(a.get("agent_id"))
             agent = a.get("agent") or "?"
             text = " ".join(filter(None, [a.get("description"), a.get("win_message"), a.get("log")]))
-            if self.on("critical_alert") and lvl >= self.p("critical_alert", "min_level") and not g & SKIP_GROUPS:
+            sysmon = "sysmon" in " ".join(g)
+            if self.on("critical_alert") and lvl >= self.p("critical_alert", "min_level") and not g & SKIP_GROUPS \
+                    and not (sysmon and self.on("suspicious_process")):   # Sysmon has its own rule (one case per machine)
                 add("critical_alert", a, f"{a.get('rule_id')}|{a.get('agent_id')}",
                     f"Critical alert on {agent}: {a.get('description')}",
                     f"Level {lvl} alert “{a.get('description')}” (rule {a.get('rule_id')}) on {agent}"
@@ -361,6 +388,26 @@ class Engine:
                     add("fim_critical", a, f"{a.get('agent_id')}|{root}",
                         f"Critical file changes on {agent}: {root}",
                         f"{a['fim_path']} was {a.get('fim_event') or 'changed'} on {agent}.")
+            if self.intel:
+                import intel
+                hits = [(v, w) for v, w in (("source IP", a.get("src_ip")), ("destination IP", a.get("dst_ip")),
+                                            ("DNS query", a.get("dns_query")), ("file hash", a.get("sha256")))
+                        if w and str(w).lower() in self.intel]
+                hits += [("process hash", h) for h in intel.parse_hashes(a.get("hashes")) if h in self.intel]
+                for what, value in hits[:1]:
+                    hit = self.intel[str(value).lower()]
+                    ip = value if "IP" in what and soc.is_public(value) else None
+                    add("threat_intel", a, str(value).lower(),
+                        f"Threat-intel match on {agent}: {value}",
+                        f"{what} {value} is on {hit['source']} ({hit['label'] or hit['kind']}). Seen in “{a.get('description')}”"
+                        + (f" by {a['process']}" if a.get("process") else "") + f" on {agent}.", source_ip=ip)
+            if not maint and self.on("suspicious_process") and sysmon \
+                    and lvl >= self.p("suspicious_process", "min_level"):
+                proc = (a.get("process") or "").split("\\")[-1]
+                add("suspicious_process", a, f"{a.get('agent_id')}|{a.get('rule_id')}",
+                    f"Suspicious process on {agent}: {a.get('description')}",
+                    f"Sysmon: “{a.get('description')}” on {agent}" + (f" ({proc}" + (f", parent {a['parent'].split(chr(92))[-1]}" if a.get("parent") else "") + ")" if proc else "")
+                    + (f". Command: {a['cmdline'][:160]}" if a.get("cmdline") else "") + ".")
             if self.on("brute_success") and g & SUCCESS:
                 ip = a.get("src_ip")
                 if ip and ip not in ("127.0.0.1", "::1"):
@@ -580,6 +627,11 @@ def cycle(db):
     eng.known_bad()
     eng.offline()
     eng.back_online()
+    try:
+        import metrics
+        eng.stats["sla_notes"] = metrics.sla_watch(db)
+    except Exception as e:
+        print("sla watch failed:", type(e).__name__, flush=True)
     eng.stats["ms"] = int((time.time() - t0) * 1000)
     eng.stats["at"] = time.time()
     kv_set(db, "detect_last", json.dumps(eng.stats))

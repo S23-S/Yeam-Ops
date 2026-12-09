@@ -95,6 +95,19 @@ def cycle(db):
     except Exception as e:
         print("fim reconcile failed:", type(e).__name__, flush=True)
 
+    # Threat-intel feeds (every few hours)
+    try:
+        import intel
+        st = intel.refresh(db)
+        if st:
+            print("intel refresh:", {k: v.get("count", v.get("error")) for k, v in st.items()}, flush=True)
+        sync = intel.sync_wazuh(db)
+        if sync and sync != "unchanged":
+            print("intel wazuh sync:", sync, flush=True)
+    except Exception as ex:
+        db.rollback()
+        print("intel refresh failed:", type(ex).__name__, flush=True)
+
     # Detection rules -> automatic cases (includes the known-bad-IP rule)
     if AUTO_CASE:
         try:

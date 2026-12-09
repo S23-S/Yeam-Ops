@@ -477,3 +477,17 @@ app.include_router(reports.router)
 import retention
 
 app.include_router(retention.router)
+
+# ---- SOC performance and SLA ----
+import metrics
+
+app.include_router(metrics.router)
+
+# ---- Investigation: entities, playbooks, threat intel ----
+import entity  # noqa: E402
+import intel  # noqa: E402
+import playbooks  # noqa: E402
+
+app.include_router(entity.router)
+app.include_router(playbooks.router)
+app.include_router(intel.router)

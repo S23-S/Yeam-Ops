@@ -252,6 +252,18 @@ class IpBlock(Base):
     until: Mapped[float] = mapped_column(Float)
 
 
+class IntelIoc(Base):
+    """An indicator from a threat-intel feed (IP, domain or file hash)."""
+    __tablename__ = "intel_iocs"
+
+    value: Mapped[str] = mapped_column(String(128), primary_key=True)   # lower-case
+    kind: Mapped[str] = mapped_column(String(8))                        # ip | domain | hash
+    source: Mapped[str] = mapped_column(String(40))
+    label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    first_seen: Mapped[float] = mapped_column(Float)
+    last_seen: Mapped[float] = mapped_column(Float, index=True)
+
+
 def migrate():
     """Add columns that create_all() cannot add to tables that already exist."""
     from sqlalchemy import text

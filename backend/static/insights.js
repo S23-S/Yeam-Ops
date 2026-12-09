@@ -29,7 +29,7 @@
     fi_base_pending: "Baseline is ON and being applied to this client (within 10 minutes)",
     fi_base_off: "Critical-file baseline is OFF for all clients",
     fi_base_desc: "One policy for every machine: these locations are watched in real time, and a change to them opens a “Critical file changed” case.",
-    fi_manage: "Manage baseline", fi_enable: "Enable real-time", fi_disable: "Turn off", fi_diff: "Content change", fi_before: "Before", fi_after: "After",
+    fi_manage: "Manage", fi_base_title: "Critical-file baseline", fi_on: "Active", fi_off: "Off", fi_applying: "Applying", fi_enable: "Enable real-time", fi_disable: "Turn off", fi_diff: "Content change", fi_before: "Before", fi_after: "After",
     fi_size: "Size", fi_perm: "Permissions", fi_mtime: "Modified", ev_added: "Added", ev_modified: "Modified", ev_deleted: "Deleted",
   });
   Object.assign(T.km, {
@@ -58,7 +58,7 @@
     fi_policy_desc: "បើគ្មានវា ឯកសារត្រូវបានពិនិត្យរៀងរាល់ ១២ ម៉ោង។",
     fi_base_on: "គោលការណ៍តាមដានឯកសារសំខាន់កំពុងដំណើរការ", fi_base_pending: "កំពុងអនុវត្តលើអតិថិជននេះ (ក្នុង ១០ នាទី)",
     fi_base_off: "គោលការណ៍តាមដានឯកសារសំខាន់ បិទ", fi_base_desc: "គោលការណ៍តែមួយសម្រាប់ម៉ាស៊ីនទាំងអស់។",
-    fi_manage: "គ្រប់គ្រង", fi_enable: "បើកការតាមដានភ្លាមៗ", fi_disable: "បិទ", fi_diff: "ការផ្លាស់ប្តូរខ្លឹមសារ", fi_before: "មុន", fi_after: "ក្រោយ",
+    fi_manage: "គ្រប់គ្រង", fi_base_title: "គោលការណ៍ឯកសារសំខាន់", fi_on: "ដំណើរការ", fi_off: "បិទ", fi_applying: "កំពុងអនុវត្ត", fi_enable: "បើកការតាមដានភ្លាមៗ", fi_disable: "បិទ", fi_diff: "ការផ្លាស់ប្តូរខ្លឹមសារ", fi_before: "មុន", fi_after: "ក្រោយ",
     fi_size: "ទំហំ", fi_perm: "សិទ្ធិ", fi_mtime: "កែប្រែ", ev_added: "បានបន្ថែម", ev_modified: "បានកែប្រែ", ev_deleted: "បានលុប",
   });
   const tx = (k) => T[lang][k] || T.en[k] || k;
@@ -437,21 +437,33 @@
     pol.classList.remove("hide");
     const on = d.baseline && d.realtime;
     pol.classList.toggle("on", !!on);
-    const txt = el("div");
-    txt.appendChild(el("b", "", on ? "✓ " + tx("fi_base_on") : d.baseline ? tx("fi_base_pending") : tx("fi_base_off")));
-    txt.appendChild(el("p", "muted small", tx("fi_base_desc")));
-    const paths = el("div", "tags");
-    (d.paths ? d.paths.linux.concat(d.paths.windows) : []).forEach((p) => paths.appendChild(el("span", "tag", p)));
-    txt.appendChild(paths);
-    pol.appendChild(txt);
+    const head = el("div", "pol-head");
+    const title = el("div", "pol-title");
+    title.append(el("h3", "", tx("fi_base_title")),
+      el("span", "chip " + (on ? "resp-blocked" : d.baseline ? "resp-rec" : "rep-int"), on ? "✓ " + tx("fi_on") : d.baseline ? tx("fi_applying") : tx("fi_off")));
+    head.appendChild(title);
     if (document.body.classList.contains("is-admin")) {
-      const b = el("button", on ? "btn-sec" : "primary", tx("fi_manage"));
+      const b = el("button", "btn-sec btn-sm nowrap", tx("fi_manage"));
       b.type = "button";
       b.addEventListener("click", () => {
         location.hash = "#admin";
         setTimeout(() => { const t = document.querySelector('.tabs2 [data-atab="automation"]'); if (t) t.click(); }, 300);
       });
-      pol.appendChild(b);
+      head.appendChild(b);
+    }
+    pol.appendChild(head);
+    pol.appendChild(el("p", "muted small", on ? tx("fi_base_desc") : d.baseline ? tx("fi_base_pending") : tx("fi_base_off")));
+    if (d.paths) {
+      const groups = el("div", "pol-paths");
+      [["Linux", d.paths.linux], ["Windows", d.paths.windows]].forEach(([os, list]) => {
+        const g = el("div", "pol-os");
+        g.appendChild(el("b", "small", os));
+        const ul = el("ul");
+        list.forEach((p) => ul.appendChild(el("li", "", p)));
+        g.appendChild(ul);
+        groups.appendChild(g);
+      });
+      pol.appendChild(groups);
     }
 
     const ab = $("fi-agents");

@@ -24,7 +24,7 @@
       const b = el("button", "primary", "Approve");
       b.type = "button";
       b.addEventListener("click", async () => {
-        if (!confirm("Approve " + m.name + " for client " + m.client + "?")) return;
+        if (!(await YOconfirm({ title: "Approve " + m.name + "?", text: "It will start reporting to client " + m.client + ".", ok: "Approve" }))) return;
         b.disabled = true;
         try {
           await api("/admin/pending/" + encodeURIComponent(m.client) + "/" + encodeURIComponent(m.agent_id) + "/approve", { method: "POST" });

@@ -328,7 +328,7 @@ def case_from_ip(body: IpCase, name: str = Depends(auth.client_access), user: Us
 # =====================================================================
 FIM_START, FIM_END = "<!-- yeam-fim:start -->", "<!-- yeam-fim:end -->"
 FIM_BLOCK = FIM_START + """
-<!-- Managed by Yeam Ops (FIM baseline v2). Change it in Yeam: Admin > Automation. -->
+<!-- Managed by Yeam Ops (baseline v3: FIM + Sysmon). Change it in Yeam: Admin > Automation. -->
 <agent_config os="Linux">
   <syscheck>
     <directories realtime="yes" check_all="yes">/etc</directories>
@@ -341,13 +341,18 @@ FIM_BLOCK = FIM_START + """
     <directories realtime="yes" check_all="yes" report_changes="yes">C:\\Windows\\System32\\drivers\\etc</directories>
     <directories realtime="yes" check_all="yes">C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Startup,C:\\Windows\\System32\\Tasks</directories>
   </syscheck>
+  <localfile>
+    <location>Microsoft-Windows-Sysmon/Operational</location>
+    <log_format>eventchannel</log_format>
+  </localfile>
 </agent_config>
 """ + FIM_END
 FIM_PATHS = {
     "linux": ["/etc (all files)", "/etc/ssh, /etc/sudoers.d, /etc/cron.d, /etc/systemd/system (with content diffs)",
               "/root/.ssh (SSH keys)", "/var/spool/cron (user crontabs)"],
     "windows": ["C:\\Windows\\System32\\drivers\\etc (hosts file, with diffs)", "Startup folder (all users)",
-                "C:\\Windows\\System32\\Tasks (scheduled tasks)"],
+                "C:\\Windows\\System32\\Tasks (scheduled tasks)",
+                "Sysmon events: processes, network connections, DNS (when Sysmon is installed)"],
 }
 FIM_FIELDS = ["timestamp", "agent.name", "agent.id", "rule.level", "rule.description", "syscheck.path", "syscheck.event",
               "syscheck.changed_attributes", "syscheck.uname_after", "syscheck.size_before", "syscheck.size_after",

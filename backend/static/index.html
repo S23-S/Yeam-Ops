@@ -16,6 +16,9 @@
 <script src="account.js" defer></script>
 <script src="reports.js" defer></script>
 <script src="hunt.js" defer></script>
+<script src="perf.js" defer></script>
+<script src="entity.js" defer></script>
+<script src="ux.js" defer></script>
 <script src="admin.js" defer></script>
 <script src="pending.js" defer></script>
 <script src="wizard.js" defer></script>
@@ -141,7 +144,8 @@
     <a href="#fim" data-page="fim"><svg class="ic"><use href="#i-file"/></svg><span data-i="nav_fim"></span></a>
     <a href="#machines" data-page="machines"><svg class="ic"><use href="#i-monitor"/></svg><span data-i="nav_machines"></span></a>
     <a href="#report" data-page="report"><svg class="ic"><use href="#i-report"/></svg><span data-i="nav_report"></span></a>
-    <span class="nav-label admin-label" data-i="nav_manage"></span>
+    <span class="nav-label staff-only" data-i="nav_manage"></span>
+    <a href="#perf" data-page="perf" class="staff-only"><svg class="ic"><use href="#i-chart"/></svg><span data-i="nav_perf"></span></a>
     <a href="#admin" data-page="admin" class="admin-only"><svg class="ic"><use href="#i-users"/></svg><span data-i="nav_admin"></span></a>
     <div class="nav-foot">
       <button id="nav-toggle" type="button" class="nav-toggle" aria-label="Collapse sidebar"><svg class="ic"><use href="#i-chev"/></svg><span data-i="collapse"></span></button>
@@ -154,8 +158,8 @@
       <span class="live"><i></i><span id="status" class="muted"></span></span>
       <button id="mfa-nudge" type="button" class="nudge hide"><svg class="ic"><use href="#i-shield"/></svg><span data-i="mfa_nudge"></span></button>
       <div class="user-box">
-        <button id="acct" type="button" class="acct-btn" title="My account"><span class="avatar"><svg class="ic"><use href="#i-user"/></svg></span>
-        <span id="who"></span></button>
+        <button id="acct" type="button" class="acct-btn"><span class="avatar"><svg class="ic"><use href="#i-user"/></svg></span>
+        <span id="who"></span><svg class="ic acct-chev"><use href="#i-chev"/></svg></button>
         <button id="out" type="button" class="icon-btn hide" title="Sign out"><svg class="ic"><use href="#i-logout"/></svg><span class="sr" data-i="logout"></span></button>
       </div>
     </header>
@@ -302,7 +306,7 @@
           <button type="button" data-cb="clear" class="ghost" data-i="clear"></button>
         </div>
         <div class="scroll"><table>
-          <thead><tr><th class="cb"><input id="c-all" type="checkbox" aria-label="Select all"></th><th data-i="case"></th><th data-i="c_title"></th><th data-i="severity"></th><th data-i="status"></th><th data-i="response"></th><th data-i="assignee"></th><th data-i="nav_alerts"></th><th data-i="updated"></th></tr></thead>
+          <thead><tr><th class="cb"><input id="c-all" type="checkbox" aria-label="Select all"></th><th data-i="case"></th><th data-i="c_title"></th><th data-i="severity"></th><th data-i="status"></th><th>SLA</th><th data-i="response"></th><th data-i="assignee"></th><th data-i="nav_alerts"></th><th data-i="updated"></th></tr></thead>
           <tbody id="c-rows"></tbody>
         </table></div>
         <div id="c-empty" class="empty hide"><svg class="ic"><use href="#i-folder"/></svg><span data-i="no_cases"></span></div>
@@ -364,12 +368,13 @@
         <button id="vu-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button>
       </div>
       <div class="kpis kpis-5" id="vu-kpis"></div>
-      <div class="row3 vu-row">
-        <div class="card">
-          <div class="card-head"><h3 data-i="vu_first"></h3><span class="muted small" data-i="vu_first_sub"></span></div>
-          <ol id="vu-top" class="patch-list"></ol>
-        </div>
-        <div class="card"><div class="card-head"><h3 data-i="vu_machines"></h3></div><div id="vu-machines" class="barlist"></div></div>
+      <div class="card vu-mach-card">
+        <div class="card-head"><h3 data-i="vu_machines"></h3></div>
+        <div id="vu-machines" class="mach-strip"></div>
+      </div>
+      <div class="card vu-patch">
+        <div class="card-head"><h3 data-i="vu_first"></h3><span class="muted small" data-i="vu_first_sub"></span></div>
+        <ol id="vu-top" class="patch-list"></ol>
       </div>
       <div class="card an-block">
         <div class="toolbar">
@@ -415,6 +420,17 @@
           <button id="rp-print" type="button" class="primary"><svg class="ic"><use href="#i-print"/></svg><span data-i="rp_print"></span></button></div>
       </div>
       <article id="rp-doc" class="report"></article>
+    </section>
+
+    <!-- SOC performance -->
+    <section id="page-perf" class="page">
+      <div class="title-row">
+        <div><h1 data-i="nav_perf"></h1><p class="muted" data-i="pf_sub"></p></div>
+        <div class="ctl"><select id="pf-client" aria-label="Client"></select>
+          <select id="pf-days" aria-label="Period"><option value="7" data-i="d7"></option><option value="30" selected data-i="d30"></option><option value="90" data-i="d90"></option></select>
+          <button id="pf-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+      </div>
+      <div id="pf-body"></div>
     </section>
 
     <!-- Machines -->
@@ -489,7 +505,7 @@
             <div class="stack">
               <label class="field"><span data-i="user"></span><input id="nu-name" placeholder="username" maxlength="32" autocomplete="off"></label>
               <label class="field"><span data-i="role"></span><select id="nu-role"><option value="analyst">analyst</option><option value="client">client</option><option value="admin">admin</option></select></label>
-              <div id="nu-clients" class="tags"></div>
+              <div id="nu-clients"></div>
               <button id="nu-go" type="button" class="primary" data-i="create"></button>
             </div>
             <div id="nu-secret"></div>

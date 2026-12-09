@@ -494,3 +494,32 @@ def recent_source_ips(hours=2, size=200):
         for b in buckets:
             out.setdefault(str(b["key"]), set()).update(str(x["key"]) for x in b["ag"]["buckets"])
     return out
+
+
+# ---- Sysmon / endpoint fields: process, network destination, DNS, hashes, users ----
+ALERT_FIELDS.extend([
+    "data.dstip", "data.srcuser", "data.dstuser",
+    "data.win.eventdata.image", "data.win.eventdata.commandLine", "data.win.eventdata.parentImage",
+    "data.win.eventdata.destinationIp", "data.win.eventdata.destinationPort", "data.win.eventdata.queryName",
+    "data.win.eventdata.hashes", "data.win.eventdata.user", "data.win.eventdata.targetFilename",
+    "syscheck.sha256_after",
+])
+if "_slim_sysmon_base" not in globals():
+    _slim_sysmon_base = _slim
+
+
+def _slim(src):
+    """Adds process / destination / DNS / hash / user fields when present. (Redefines _slim above.)"""
+    out = _slim_sysmon_base(src)
+    d = src.get("data") or {}
+    w = (d.get("win") or {}).get("eventdata") or {}
+    extra = {
+        "dst_ip": d.get("dstip") or w.get("destinationIp"), "dst_port": w.get("destinationPort"),
+        "dns_query": w.get("queryName"), "hashes": w.get("hashes"),
+        "process": w.get("image"), "cmdline": (w.get("commandLine") or "")[:400] or None, "parent": w.get("parentImage"),
+        "proc_user": w.get("user"), "target_file": w.get("targetFilename"),
+        "src_user": d.get("srcuser"), "dst_user": d.get("dstuser"),
+        "sha256": (src.get("syscheck") or {}).get("sha256_after"),
+    }
+    out.update({k: v for k, v in extra.items() if v})
+    return out

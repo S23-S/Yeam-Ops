@@ -164,7 +164,7 @@
     });
   });
 
-  $("acct").addEventListener("click", openAccount);
+  window.YOaccount = openAccount;   // opened from the user menu (ux.js)
   $("mfa-nudge").addEventListener("click", openAccount);
   $("mfa-back").addEventListener("click", () => { mfaStep(false); $("err").textContent = ""; $("u").focus(); });
   new MutationObserver(() => {

@@ -78,7 +78,7 @@
       const tr = el("tr", "click"); tr.tabIndex = 0;
       tr.appendChild(el("td", "t", fixTime(a.time)));
       tr.appendChild(el("td")).appendChild(el("span", "pill " + levelClass(a.level), a.level));
-      tr.appendChild(el("td", "nowrap", a.agent));
+      tr.appendChild(el("td", "nowrap")).appendChild(window.YOent ? YOent("host", a.agent) : el("span", "", a.agent));
       tr.appendChild(el("td", "desc", a.description || ""));
       tr.appendChild(el("td")).appendChild(el("code", "ip", matched(a, q)));
       const open = () => window.YO && YO.openAlert(a, null);
