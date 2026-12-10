@@ -185,7 +185,7 @@ import os
 
 from fastapi import Request
 
-from db import ClientProfile
+from db import ClientProfile, Suppression
 
 AGENT_VERSION = "4.14.6"
 AGENT_NAME = r"^[A-Za-z0-9._-]{1,40}$"
@@ -249,6 +249,74 @@ def edit_client(
     db.commit()
     audit.record(db, actor.username, "client.rename", name, "display=" + (display or ""))
     return {"name": name, "display": display}
+
+
+@router.get("/clients")
+def client_overview(db: Session = Depends(get_db)):
+    """Every client with its machines, waiting machines, logins and open cases, for the Admin Clients tab."""
+    from db import Case
+    from soc import CLOSED
+
+    profiles = {p.client: p for p in db.query(ClientProfile)}
+    logins = {}
+    for link, username in db.query(UserClient, User.username).join(User, User.id == UserClient.user_id):
+        logins.setdefault(link.client_name, []).append(username)
+    open_cases = {}
+    for (client,) in db.query(Case.client).filter(Case.status.notin_(CLOSED)):
+        open_cases[client] = open_cases.get(client, 0) + 1
+    out = []
+    for c in wazuh.list_clients():
+        name = c["name"]
+        if name == "default":
+            continue
+        try:
+            raw = wazuh._raw_client_agents(name)
+        except Exception:
+            raw = []
+        approved = wazuh._approved_ids(name)
+        prof = profiles.get(name)
+        out.append({
+            "name": name,
+            "display": prof.display_name if prof else None,
+            "created_by": prof.created_by if prof else None,
+            "created": prof.ts if prof else None,
+            "machines": [{"id": a.get("id"), "name": a.get("name"), "ip": a.get("ip"),
+                          "status": a.get("status"), "approved": a.get("id") in approved} for a in raw],
+            "logins": sorted(logins.get(name, [])),
+            "open_cases": open_cases.get(name, 0),
+        })
+    return sorted(out, key=lambda c: (c["display"] or c["name"]).lower())
+
+
+@router.delete("/clients/{name}")
+def delete_client(
+    name: str = Path(..., pattern=auth.CLIENT_NAME),
+    actor: User = Depends(auth.admin_only),
+    db: Session = Depends(get_db),
+):
+    """Remove a client that has no machines: its Wazuh group, display name and login access."""
+    if name == "default" or name not in _known_clients():
+        raise HTTPException(status_code=404, detail="No such client")
+    machines = wazuh._raw_client_agents(name)
+    if machines:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This client still has {len(machines)} machine(s). Uninstall or move them first.",
+        )
+    wazuh.delete_client(name)
+    links = db.query(UserClient).filter_by(client_name=name).all()
+    ids = [row.user_id for row in links]
+    logins = sorted(u.username for u in db.query(User).filter(User.id.in_(ids))) if ids else []
+    for row in links:
+        db.delete(row)
+    db.query(ApprovedAgent).filter_by(client=name).delete()
+    db.query(Suppression).filter_by(client=name).delete()
+    prof = db.get(ClientProfile, name)
+    if prof:
+        db.delete(prof)
+    db.commit()
+    audit.record(db, actor.username, "client.delete", name, "logins=" + ",".join(logins))
+    return {"deleted": name, "logins_unlinked": logins}
 
 
 @router.get("/clients/{name}/install")

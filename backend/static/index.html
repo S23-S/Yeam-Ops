@@ -22,6 +22,8 @@
 <script src="admin.js" defer></script>
 <script src="pending.js" defer></script>
 <script src="wizard.js" defer></script>
+<script src="clients.js" defer></script>
+<script src="fleet.js" defer></script>
 <script src="ui.js" defer></script>
 </head>
 <body>
@@ -135,6 +137,7 @@
   <nav class="side-nav" aria-label="Main">
     <div class="brand"><span class="logo"><svg><use href="#i-shield"/></svg></span><span class="brand-txt">Yeam <b>Ops</b></span></div>
     <span class="nav-label" data-i="nav_monitor"></span>
+    <a href="#fleet" data-page="fleet" class="staff-only"><svg class="ic"><use href="#i-layers"/></svg><span data-i="nav_fleet"></span></a>
     <a href="#overview" data-page="overview" class="on"><svg class="ic"><use href="#i-grid"/></svg><span data-i="nav_overview"></span></a>
     <a href="#alerts" data-page="alerts"><svg class="ic"><use href="#i-bell"/></svg><span data-i="nav_alerts"></span></a>
     <a href="#cases" data-page="cases" class="staff-only"><svg class="ic"><use href="#i-folder"/></svg><span data-i="nav_cases"></span><b id="nav-cases-n" class="nav-count"></b></a>
@@ -166,6 +169,17 @@
 
     <main>
     <!-- Overview -->
+    <!-- All clients (staff) -->
+    <section id="page-fleet" class="page">
+      <div class="title-row">
+        <div><h1 data-i="nav_fleet"></h1><p class="muted" data-i="fl_sub"></p></div>
+        <div class="ctl"><span id="fl-status" class="muted small"></span>
+          <select id="fl-hours" aria-label="Period"><option value="24" selected data-i="fl_h24"></option><option value="168" data-i="fl_h168"></option></select>
+          <button id="fl-refresh" type="button" class="icon-btn" title="Refresh"><svg class="ic"><use href="#i-refresh"/></svg></button></div>
+      </div>
+      <div id="fl-body"></div>
+    </section>
+
     <section id="page-overview" class="page on">
       <div class="title-row">
         <div><h1 data-i="overview"></h1><p class="muted" data-i="last24"></p></div>
@@ -453,47 +467,47 @@
         <div><h1 data-i="nav_admin"></h1><p class="muted" data-i="admin_sub"></p></div>
         <div class="ctl"><span id="au-msg" class="err"></span><button id="wiz-open" type="button" class="primary"><svg class="ic"><use href="#i-plus"/></svg><span data-i="add_client"></span></button></div>
       </div>
-      <div class="tabs2"><button type="button" data-atab="users" class="on" data-i="t_users"></button><button type="button" data-atab="automation" data-i="t_auto"></button><button type="button" data-atab="audit" data-i="t_audit"></button></div>
-      <div id="au-users">
-        <div id="wiz-card" class="card hide">
-          <div class="card-head"><h3 data-i="add_client"></h3><button id="wiz-close" type="button" class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
-          <div class="stepper"><span data-s="1" class="on"><i>1</i><b data-i="w_s1"></b></span><span data-s="2"><i>2</i><b data-i="w_s2"></b></span><span data-s="3"><i>3</i><b data-i="w_s3"></b></span><span data-s="4"><i>4</i><b data-i="w_s4"></b></span></div>
-          <p id="wiz-msg" class="err"></p>
-          <div id="wiz-1">
-            <div class="wiz-row">
-              <input id="wiz-name" placeholder="Display name, e.g. ACLEDA Bank" maxlength="80">
-              <input id="wiz-id" placeholder="short id, e.g. acleda" maxlength="40">
-              <button id="wiz-create" type="button" class="primary" data-i="w_create"></button>
-            </div>
-            <p class="muted small" data-i="w_id_help"></p>
+      <div class="tabs2"><button type="button" data-atab="users" class="on" data-i="t_users"></button><button type="button" data-atab="clients" data-i="t_clients"></button><button type="button" data-atab="automation" data-i="t_auto"></button><button type="button" data-atab="audit" data-i="t_audit"></button></div>
+      <div id="wiz-card" class="card hide">
+        <div class="card-head"><h3 data-i="add_client"></h3><button id="wiz-close" type="button" class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+        <div class="stepper"><span data-s="1" class="on"><i>1</i><b data-i="w_s1"></b></span><span data-s="2"><i>2</i><b data-i="w_s2"></b></span><span data-s="3"><i>3</i><b data-i="w_s3"></b></span><span data-s="4"><i>4</i><b data-i="w_s4"></b></span></div>
+        <p id="wiz-msg" class="err"></p>
+        <div id="wiz-1">
+          <div class="wiz-row">
+            <input id="wiz-name" placeholder="Display name, e.g. ACLEDA Bank" maxlength="80">
+            <input id="wiz-id" placeholder="short id, e.g. acleda" maxlength="40">
+            <button id="wiz-create" type="button" class="primary" data-i="w_create"></button>
           </div>
-          <div id="wiz-2" class="hide">
-            <div class="wiz-row">
-              <div class="tabs3"><button type="button" data-os="windows" class="on">Windows</button><button type="button" data-os="linux">Linux</button></div>
-              <input id="wiz-agent" placeholder="Machine name (optional)" maxlength="40">
-              <button id="wiz-regen" type="button" class="btn-sec" data-i="w_update"></button>
-            </div>
-            <div id="wiz-cmds"></div>
-            <p class="note-warn small" data-i="w_secret_warn"></p>
-            <button id="wiz-next2" type="button" class="primary" data-i="w_next"></button>
-          </div>
-          <div id="wiz-3" class="hide">
-            <p id="wiz-wait" class="muted waiting"><span class="spinner"></span><span data-i="w_wait"></span></p>
-            <div class="scroll"><table>
-              <thead><tr><th data-i="th_machine"></th><th>IP</th><th></th></tr></thead>
-              <tbody id="wiz-rows"></tbody>
-            </table></div>
-          </div>
-          <div id="wiz-4" class="hide">
-            <p data-i="w_login_help"></p>
-            <div class="wiz-row">
-              <input id="wiz-login" maxlength="32" placeholder="username">
-              <button id="wiz-user" type="button" class="primary" data-i="w_login"></button>
-              <button id="wiz-done" type="button" class="btn-sec" data-i="w_finish"></button>
-            </div>
-            <div id="wiz-secret"></div>
-          </div>
+          <p class="muted small" data-i="w_id_help"></p>
         </div>
+        <div id="wiz-2" class="hide">
+          <div class="wiz-row">
+            <div class="tabs3"><button type="button" data-os="windows" class="on">Windows</button><button type="button" data-os="linux">Linux</button></div>
+            <input id="wiz-agent" placeholder="Machine name (optional)" maxlength="40">
+            <button id="wiz-regen" type="button" class="btn-sec" data-i="w_update"></button>
+          </div>
+          <div id="wiz-cmds"></div>
+          <p class="note-warn small" data-i="w_secret_warn"></p>
+          <button id="wiz-next2" type="button" class="primary" data-i="w_next"></button>
+        </div>
+        <div id="wiz-3" class="hide">
+          <p id="wiz-wait" class="muted waiting"><span class="spinner"></span><span data-i="w_wait"></span></p>
+          <div class="scroll"><table>
+            <thead><tr><th data-i="th_machine"></th><th>IP</th><th></th></tr></thead>
+            <tbody id="wiz-rows"></tbody>
+          </table></div>
+        </div>
+        <div id="wiz-4" class="hide">
+          <p data-i="w_login_help"></p>
+          <div class="wiz-row">
+            <input id="wiz-login" maxlength="32" placeholder="username">
+            <button id="wiz-user" type="button" class="primary" data-i="w_login"></button>
+            <button id="wiz-done" type="button" class="btn-sec" data-i="w_finish"></button>
+          </div>
+          <div id="wiz-secret"></div>
+        </div>
+      </div>
+      <div id="au-users">
         <div id="pend-card" class="card hide pend">
           <div class="card-head"><h3 data-i="pending_title"></h3></div>
           <div class="scroll"><table>
@@ -520,6 +534,15 @@
             </table></div>
           </div>
         </div>
+      </div>
+      <div id="au-clients" class="card hide">
+        <p class="muted small cl-hint">Rename a client, get its agent install commands again, or delete a client that has no machines yet. Click a row or <b>Edit</b> for details.</p>
+        <p id="cl-err" class="err"></p>
+        <div class="scroll"><table>
+          <thead><tr><th data-i="cl_name"></th><th data-i="cl_id"></th><th data-i="cl_machines"></th><th data-i="cl_logins"></th><th data-i="cl_cases"></th><th></th></tr></thead>
+          <tbody id="cl-rows"></tbody>
+        </table></div>
+        <p id="cl-empty" class="empty hide" data-i="cl_none"></p>
       </div>
       <div id="au-auto" class="hide"></div>
       <div id="au-audit" class="card hide"><div class="scroll"><table>

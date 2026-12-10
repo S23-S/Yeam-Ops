@@ -499,3 +499,8 @@ app.include_router(soar.router)
 import report_delivery  # noqa: E402
 
 app.include_router(report_delivery.router)
+
+# ---- All-clients overview for staff ----
+import fleet  # noqa: E402
+
+app.include_router(fleet.router)

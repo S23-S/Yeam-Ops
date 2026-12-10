@@ -62,6 +62,10 @@ def create_client(name):
     return _call("POST", "/groups", json={"group_id": name})
 
 
+def delete_client(name):
+    return _call("DELETE", "/groups", params={"groups_list": name})
+
+
 def client_agents(name):
     return _call("GET", f"/groups/{name}/agents")["data"]["affected_items"]
 

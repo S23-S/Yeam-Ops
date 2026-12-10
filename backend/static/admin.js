@@ -37,6 +37,10 @@
     names.forEach((n) => { const o = el("option", "", n); o.value = n; o.selected = selected.includes(n); s.appendChild(o); });
     lab.appendChild(s);
     box.appendChild(lab);
+    const go = el("button", "linkish small", "Rename or delete clients →");
+    go.type = "button";
+    go.addEventListener("click", () => { if (window.YOgoClients) window.YOgoClients(); });
+    box.appendChild(go);
   }
   const picked = (box) => { const s = box.querySelector("select"); return s ? [...s.selectedOptions].map((o) => o.value) : []; };
 
@@ -190,7 +194,7 @@
     $("au-users").classList.toggle("hide", tab !== "users");
     $("au-audit").classList.toggle("hide", tab !== "audit");
     $("au-auto").classList.toggle("hide", tab !== "automation");
-    $("wiz-open").classList.toggle("hide", tab !== "users");
+    $("wiz-open").classList.toggle("hide", tab !== "users" && tab !== "clients");
     if (tab === "audit") loadAudit(); else if (tab === "users") loadAdmin();
   }));
   $("nu-go").addEventListener("click", createUser);
